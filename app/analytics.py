@@ -144,12 +144,32 @@ def analyze(df):
         if date <= calendar[-1]:
             phase = {1: "Восстановление", 2: "Спокойствие", 3: "Спекуляция", 4: "Турбулентность"}
             gli.append({"date": date, **row.to_dict(), "phase": phase.get(row.phase)})
-    analogs = []
+    close_score = score.notna() & (score - current).abs().le(10)
+    factors = scores[["dxy13", "gli", "us2"]]
+    same_factors = factors.eq(factors.iloc[-1]).all(axis=1)
+    analogs = find_analogs(week, close_score)
+    factor_analogs = find_analogs(week, same_factors)
     effectiveness = []
+    forward13 = (week.btc.shift(-13) / week.btc - 1) * 100
+    for key, (name, _) in NAMES.items():
+        present = scores.at[last, key]
+        same = scores[key].eq(present) & forward13.notna() if pd.notna(present) else pd.Series(False, index=weeks)
+        selected = forward13.where(same)
+        recent = selected.where(selected.index >= last - pd.DateOffset(years=5))
+        effectiveness.append({"id": key, "name": name, "recent": _stats(recent), "long": _stats(selected)})
+    daily_btc = data.btc.dropna()
+    daily = [{"date": date, "btc": btc} for date, btc in daily_btc.items() if btc > 0]
+    return _clean({"daily": daily, "factor_analogs": factor_analogs, "summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
+
+
+def find_analogs(week, eligible):
+    """Каждый горизонт получает свой набор непересекающихся окон."""
+    weeks = week.index
+    analogs = []
     for h in (4, 13, 26):
         future = (week.btc.shift(-h) / week.btc - 1) * 100
         # Допускаются только завершенные окна; выбор неперекрывающихся дат.
-        matches = score.notna() & (score - current).abs().le(10) & future.notna() if pd.notna(current) else pd.Series(False, index=weeks)
+        matches = eligible & future.notna()
         selected = []
         for i in np.flatnonzero(matches.to_numpy()):
             if (not selected or i - selected[-1] >= h) and week.btc.iloc[i:i + h + 1].notna().all():
@@ -162,11 +182,4 @@ def analyze(df):
             examples.append({"date": weeks[i], "return": future.iloc[i], "drawdown": dd})
         returns = future.iloc[selected]
         analogs.append({"weeks": h, "count": len(selected), "median_return": returns.median() if len(selected) else None, "positive_share": (returns > 0).mean() * 100 if len(selected) else None, "worst_drawdown": min((x["drawdown"] for x in examples), default=None), "examples": examples[-5:]})
-    forward13 = (week.btc.shift(-13) / week.btc - 1) * 100
-    for key, (name, _) in NAMES.items():
-        present = scores.at[last, key]
-        same = scores[key].eq(present) & forward13.notna() if pd.notna(present) else pd.Series(False, index=weeks)
-        selected = forward13.where(same)
-        recent = selected.where(selected.index >= last - pd.DateOffset(years=5))
-        effectiveness.append({"id": key, "name": name, "recent": _stats(recent), "long": _stats(selected)})
-    return _clean({"summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
+    return analogs

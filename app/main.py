@@ -1,0 +1,132 @@
+"""Локальный сервер MacroBTC. Запускать одним процессом uvicorn."""
+import logging
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from threading import Event, Lock, Thread
+from urllib.parse import urlsplit
+
+from apscheduler.schedulers.background import BackgroundScheduler
+from dotenv import load_dotenv
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import analyst, database, price, sources
+from .analytics import analyze
+
+STATIC = Path(__file__).parent / "static"
+load_dotenv(STATIC.parents[1] / ".env")
+refresh_lock = Lock()
+logger = logging.getLogger("uvicorn.error")
+
+
+def publish(frame, updated_at, statuses, overview):
+    app.state.frame = frame
+    app.state.overview = overview
+    app.state.cached = JSONResponse(overview)
+    app.state.sources = statuses
+    app.state.updated_at = updated_at
+
+
+def update():
+    try:
+        frame = app.state.frame
+        changes, statuses = sources.refresh(frame)
+        combined = changes.combine_first(frame).sort_index() if not changes.empty else frame
+        overview = analyze(combined) if not changes.empty else app.state.overview
+        updated_at = database.save_refresh(changes, statuses)
+        publish(combined, updated_at, statuses, overview)
+    except Exception:
+        logger.exception("Ошибка обновления. Предыдущий срез сохранен")
+        app.state.sources = {"refresh": "error: обновление не завершено"}
+    finally:
+        refresh_lock.release()
+
+
+def scheduled_update():
+    if refresh_lock.acquire(blocking=False):
+        update()
+
+
+def make_report(question):
+    data = app.state.overview
+    answer, mode = analyst.generate(data, question)
+    return database.save_report(question, answer, mode, data["summary"]["as_of"])
+
+
+@asynccontextmanager
+async def lifespan(application):
+    frame, (updated_at, statuses) = database.initialize()
+    publish(frame, updated_at, statuses, analyze(frame))
+    stop = Event()
+    scheduler = BackgroundScheduler(timezone="Europe/Moscow")
+    if os.getenv("LIVE_PRICE", "1") == "1":
+        Thread(target=price.listen, args=(stop,), daemon=True).start()
+    if os.getenv("AUTO_REFRESH", "1") == "1":
+        scheduler.add_job(scheduled_update, "interval", hours=1, next_run_time=datetime.now().astimezone())
+    if os.getenv("DAILY_REPORT", "1") == "1":
+        scheduler.add_job(make_report, "cron", hour=9, minute=15, args=[""])
+    scheduler.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        scheduler.shutdown(wait=False)
+
+
+app = FastAPI(title="MacroBTC", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.middleware("http")
+async def same_origin(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if request.method == "POST" and origin and urlsplit(origin).netloc != request.headers.get("host"):
+        return JSONResponse({"detail": "Недопустимый источник запроса"}, status_code=403)
+    return await call_next(request)
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/overview")
+def overview():
+    return app.state.cached
+
+
+@app.get("/api/status")
+def status():
+    return {"updated_at": app.state.updated_at, "sources": app.state.sources,
+            "refreshing": refresh_lock.locked(), "ai_enabled": analyst.enabled()}
+
+
+@app.get("/api/price")
+def ticker():
+    return price.current()
+
+
+@app.post("/api/refresh", status_code=202)
+def refresh(tasks: BackgroundTasks):
+    if not refresh_lock.acquire(blocking=False):
+        raise HTTPException(409, "Обновление уже выполняется")
+    tasks.add_task(update)
+    return {"refreshing": True}
+
+
+class ReportRequest(BaseModel):
+    question: str = Field("", max_length=1200)
+
+
+@app.post("/api/reports")
+def report(payload: ReportRequest):
+    return make_report(payload.question.strip())
+
+
+@app.get("/api/reports")
+def history():
+    return database.reports()
