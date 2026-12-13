@@ -1,6 +1,8 @@
 """Локальный сервер MacroBTC. Запускать одним процессом uvicorn."""
 import logging
 import os
+import subprocess
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -51,6 +53,17 @@ def scheduled_update():
         update()
 
 
+def rebuild_gli():
+    """Внешняя методика v6 изолирована от сервера и исходного проекта."""
+    script = STATIC.parents[1] / "scripts" / "gli_update.py"
+    try:
+        subprocess.run([sys.executable, str(script)], check=True, timeout=1200)
+        scheduled_update()
+    except (subprocess.SubprocessError, OSError):
+        logger.exception("Не удалось пересчитать GLI, предыдущие месяцы сохранены")
+        app.state.sources = {**app.state.sources, "gli": "error: пересчет не завершен"}
+
+
 def make_report(question):
     data = app.state.overview
     answer, mode = analyst.generate(data, question)
@@ -67,6 +80,8 @@ async def lifespan(application):
         Thread(target=price.listen, args=(stop,), daemon=True).start()
     if os.getenv("AUTO_REFRESH", "1") == "1":
         scheduler.add_job(scheduled_update, "interval", hours=1, next_run_time=datetime.now().astimezone())
+        if os.getenv("GLI_MODEL_DIR"):
+            scheduler.add_job(rebuild_gli, "cron", day="5,15,21,28", hour=5, minute=20)
     if os.getenv("DAILY_REPORT", "1") == "1":
         scheduler.add_job(make_report, "cron", hour=9, minute=15, args=[""])
     scheduler.start()
@@ -102,7 +117,7 @@ def overview():
 @app.get("/api/status")
 def status():
     return {"updated_at": app.state.updated_at, "sources": app.state.sources,
-            "refreshing": refresh_lock.locked(), "ai_enabled": analyst.enabled()}
+            "refreshing": refresh_lock.locked(), "auto": os.getenv("AUTO_REFRESH", "1") == "1", "ai_enabled": analyst.enabled()}
 
 
 @app.get("/api/price")

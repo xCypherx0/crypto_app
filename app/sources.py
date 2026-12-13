@@ -108,12 +108,17 @@ def refresh(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, str]]:
         except Exception as exc:
             statuses[name] = f"error: {type(exc).__name__}: {exc}"
     try:
-        gli = read_gli(Path(os.environ.get("GLI_JSON_PATH", str(DEFAULT_GLI))))
+        generated = ROOT / ".local" / "gli" / "latest.json"
+        default = generated if os.getenv("GLI_MODEL_DIR") and generated.exists() else DEFAULT_GLI
+        gli = read_gli(Path(os.getenv("GLI_JSON_PATH") or default))
+        # До условной даты публикации новый месяц не участвует в анализе.
+        gli = gli.loc[gli.index + pd.Timedelta(days=20) <= pd.Timestamp.today().normalize()]
         count = 0
         for name in ("gli", "dg", "cb", "psl", "xb", "spr", "phase"):
             series = gli[name].dropna()
             old = existing[name].reindex(series.index)
-            changed = series[old.isna() | ~np.isclose(series, old, rtol=1e-10, atol=1e-10, equal_nan=True)]
+            # Храним первую принятую версию закрытого месяца.
+            changed = series[old.isna()]
             count += len(changed)
             changes.append(changed.to_frame())
         statuses["gli"] = f"ok: {count} changed values; latest {gli.index.max():%Y-%m-%d}"
