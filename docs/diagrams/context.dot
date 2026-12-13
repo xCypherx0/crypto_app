@@ -1,0 +1,12 @@
+digraph G { graph[rankdir=LR,pad=.12,nodesep=.18,ranksep=.38];node [shape=box,fontname="Arial",fontsize=15,style="rounded,filled",fillcolor="#f4f8fa",color="#2a4455",margin=".14,.09"];edge [fontname="Arial",fontsize=13,color="#36535b",arrowsize=.7];user[label="Пользователь", shape=oval]
+system[label="MacroBTC\nВеб-приложение"]
+data[label="FRED и Yahoo\nВременные ряды"]
+live[label="Coinbase\nКотировки"]
+model[label="Capital Wars v6\nЛиквидность"]
+ai[label="OpenAI\nПо выбору"]
+user->system[label="  Запрос "]
+system->data[label="  HTTPS "]
+system->live[label="  WebSocket "]
+system->model[label="  JSON "]
+system->ai[label="  HTTPS ",style=dashed]
+}

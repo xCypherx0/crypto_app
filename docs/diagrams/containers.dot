@@ -1,0 +1,11 @@
+digraph G { graph[rankdir=LR,pad=.12,nodesep=.18,ranksep=.38];node [shape=box,fontname="Arial",fontsize=15,style="rounded,filled",fillcolor="#f4f8fa",color="#2a4455",margin=".14,.09"];edge [fontname="Arial",fontsize=13,color="#36535b",arrowsize=.7];user[label="Браузер\nJavaScript и Canvas"]
+api[label="Сервер Python\nFastAPI"]
+db[label="PostgreSQL\nНаблюдения и отчеты",shape=cylinder]
+job[label="Планировщик\nAPScheduler"]
+model[label="Внешняя модель\nGLI v6"]
+user->api[label="  HTTP / JSON "]
+api->db[label="  SQL "]
+job->api[label="  Обновление "]
+job->model[label="  Запуск "]
+model->api[label="  JSON "]
+}

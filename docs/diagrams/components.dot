@@ -1,0 +1,12 @@
+digraph G { graph[rankdir=LR,pad=.12,nodesep=.18,ranksep=.38];node [shape=box,fontname="Arial",fontsize=15,style="rounded,filled",fillcolor="#f4f8fa",color="#2a4455",margin=".14,.09"];edge [fontname="Arial",fontsize=13,color="#36535b",arrowsize=.7];api[label="main.py\nМаршруты"]
+data[label="sources.py\nПроверка рядов"]
+db[label="database.py\nSQL"]
+calc[label="analytics.py\nРасчеты"]
+text[label="analyst.py\nТекст отчета"]
+price[label="price.py\nЦена BTC"]
+api->data[label="  Загрузка "]
+api->db[label="  Запись "]
+api->price[label="  Тик "]
+api->calc[label="  Срез "]
+calc->text[label="  Показатели "]
+}

@@ -1,0 +1,7 @@
+digraph G { graph[rankdir=LR,pad=.12,nodesep=.18,ranksep=.38];node [shape=box,fontname="Arial",fontsize=15,style="rounded,filled",fillcolor="#f4f8fa",color="#2a4455",margin=".14,.09"];edge [fontname="Arial",fontsize=13,color="#36535b",arrowsize=.7];node[shape=record,style="filled"]
+o[label="{observations|day: date [PK]\lbtc, dxy, dgs2: float8\lnfci, baa10y: float8\lvix, move, ovx: float8\laudjpy, hyg: float8\lgli, dg: float8\lcb, psl, xb, spr: float8\lphase: smallint\l}"]
+r[label="{reports|id: bigint [PK]\las_of: date [FK]\lcreated_at: timestamptz\lquestion, answer: text\lmode: text\l}"]
+s[label="{sync_state|id: integer [PK]\lupdated_at: timestamptz\lsources: jsonb\l}"]
+o->r[label="  1 : N   "]
+{rank=same; r;s}
+}
