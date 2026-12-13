@@ -64,9 +64,12 @@ def rebuild_gli():
         app.state.sources = {**app.state.sources, "gli": "error: пересчет не завершен"}
 
 
-def make_report(question):
+def make_report(question, local_only=False):
     data = app.state.overview
-    answer, mode = analyst.generate(data, question)
+    if local_only:
+        answer, mode = analyst.local_report(data, question), "local"
+    else:
+        answer, mode = analyst.generate(data, question)
     return database.save_report(question, answer, mode, data["summary"]["as_of"])
 
 
@@ -83,7 +86,7 @@ async def lifespan(application):
         if os.getenv("GLI_MODEL_DIR"):
             scheduler.add_job(rebuild_gli, "cron", day="5,15,21,28", hour=5, minute=20)
     if os.getenv("DAILY_REPORT", "1") == "1":
-        scheduler.add_job(make_report, "cron", hour=9, minute=15, args=[""])
+        scheduler.add_job(make_report, "cron", hour=9, minute=15, args=["", True])
     scheduler.start()
     try:
         yield
@@ -117,7 +120,7 @@ def overview():
 @app.get("/api/status")
 def status():
     return {"updated_at": app.state.updated_at, "sources": app.state.sources,
-            "refreshing": refresh_lock.locked(), "auto": os.getenv("AUTO_REFRESH", "1") == "1", "ai_enabled": analyst.enabled()}
+            "refreshing": refresh_lock.locked(), "auto": os.getenv("AUTO_REFRESH", "1") == "1", "ai_enabled": analyst.enabled(), "ai_provider": analyst.provider()}
 
 
 @app.get("/api/price")

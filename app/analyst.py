@@ -1,4 +1,4 @@
-"""Сводка по рассчитанным метрикам. Передача в OpenAI только при наличии ключа."""
+"""Сводка по рассчитанным метрикам. Внешние провайдеры подключаются только при явном включении."""
 import json
 import os
 
@@ -22,7 +22,7 @@ def local_report(data, question):
     units = {"dxy13": "%", "btc_vol": "% годовых", "us2": " п.п.", "baa": " п.п.",
              "maxvol": " σ", "gli": " σ"}
     if question and not focus:
-        lines.append("Локальный режим показывает сводку по данным. Для свободного диалога нужен ключ OpenAI.")
+        lines.append("Локальный режим показывает сводку по данным. Для свободного диалога подключите внешнюю модель.")
     for item in data["signals"]:
         key = item["id"]
         if focus and key not in focus:
@@ -42,17 +42,45 @@ def local_report(data, question):
     return "\n\n".join(lines)
 
 
+DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+
+
+def provider():
+    if os.getenv("ENABLE_OPENROUTER") == "1":
+        model = os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip()
+        if os.getenv("OPENROUTER_API_KEY", "").strip() and (model.endswith(":free") or model == "openrouter/free"):
+            return "openrouter"
+        return "local"
+    if os.getenv("ENABLE_OPENAI") == "1" and os.getenv("OPENAI_API_KEY", "").strip():
+        return "openai"
+    return "local"
+
+
 def enabled():
-    return os.getenv("ENABLE_OPENAI") == "1" and bool(os.getenv("OPENAI_API_KEY", "").strip())
+    return provider() != "local"
 
 
 def generate(data, question):
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not enabled():
+    selected = provider()
+    if selected == "local":
         return local_report(data, question), "local"
     context = {k: data[k] for k in ("summary", "signals", "analogs", "effectiveness")}
     context["gli"] = data["gli"][-3:]
     try:
+        if selected == "openrouter":
+            response = httpx.post("https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY', '').strip()}"}, timeout=90,
+                json={"model": os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip(),
+                      "provider": {"max_price": {"prompt": 0, "completion": 0}},
+                      "messages": [{"role": "system", "content": "Объясни на русском данные MacroBTC. Укажи дату, риски и ограничения. Опирайся только на переданные числа. Не давай торговых рекомендаций. Индекс не является вероятностью. Пиши простым текстом до 200 слов."},
+                                   {"role": "user", "content": json.dumps({"snapshot": context, "question": question or "Составь обзор рынка"}, ensure_ascii=False)}],
+                      "max_tokens": 1400})
+            response.raise_for_status()
+            text = response.json()["choices"][0]["message"]["content"]
+            if isinstance(text, str) and text.strip():
+                return text.strip(), "openrouter"
+            raise ValueError("empty response")
+        key = os.getenv("OPENAI_API_KEY", "").strip()
         response = httpx.post("https://api.openai.com/v1/responses",
             headers={"Authorization": f"Bearer {key}"}, timeout=25,
             json={"model": os.getenv("OPENAI_MODEL") or "gpt-4.1-mini", "store": False,
@@ -67,6 +95,6 @@ def generate(data, question):
             for part in item.get("content", []):
                 if part.get("type") == "output_text" and part.get("text", "").strip():
                     return part["text"].strip(), "openai"
-    except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
         pass
-    return "OpenAI недоступен. Сформирована локальная сводка.\n\n" + local_report(data, question), "local"
+    return f"{'OpenRouter' if selected == 'openrouter' else 'OpenAI'} недоступен. Сформирована локальная сводка.\n\n" + local_report(data, question), "local"

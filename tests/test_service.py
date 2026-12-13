@@ -12,6 +12,12 @@ from app import analyst, database, main, price, sources
 from app.analytics import analyze, find_analogs
 
 
+@pytest.fixture(autouse=True)
+def isolate_provider_credentials(monkeypatch):
+    for key in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ENABLE_OPENROUTER", "ENABLE_OPENAI"):
+        monkeypatch.delenv(key, raising=False)
+
+
 @pytest.fixture(scope="module")
 def overview():
     return analyze(sources.load_seed())
@@ -61,6 +67,42 @@ def test_openai_response_format(monkeypatch, overview):
     assert analyst.generate(overview, "") == ("Сводка", "openai")
 
 
+def test_openrouter_request_is_free_only(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_OPENROUTER", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy")
+    response = httpx.Response(200, request=httpx.Request("POST", "https://example.org"),
+        json={"choices": [{"message": {"content": "Сводка"}}]})
+    post = Mock(return_value=response)
+    monkeypatch.setattr(httpx, "post", post)
+    assert analyst.generate(overview, "") == ("Сводка", "openrouter")
+    payload = post.call_args.kwargs["json"]
+    assert payload["model"].endswith(":free")
+    assert payload["provider"]["max_price"] == {"prompt": 0, "completion": 0}
+
+
+def test_paid_model_is_rejected_without_fallback(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_OPENROUTER", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy")
+    monkeypatch.setenv("OPENROUTER_MODEL", "provider/paid")
+    monkeypatch.setenv("ENABLE_OPENAI", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
+    post = Mock()
+    monkeypatch.setattr(httpx, "post", post)
+    assert analyst.generate(overview, "")[1] == "local"
+    post.assert_not_called()
+
+
+def test_openrouter_failure_does_not_switch_to_openai(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_OPENROUTER", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy")
+    monkeypatch.setenv("ENABLE_OPENAI", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
+    post = Mock(side_effect=httpx.ConnectError("offline"))
+    monkeypatch.setattr(httpx, "post", post)
+    assert analyst.generate(overview, "")[1] == "local"
+    assert post.call_count == 1
+
+
 def test_stale_price(monkeypatch):
     monkeypatch.setattr(price, "quote", None)
     now = datetime.now(timezone.utc)
@@ -89,6 +131,7 @@ def test_http(monkeypatch):
             assert client.post("/api/refresh").status_code == 409
         assert client.post("/api/refresh").status_code == 202
         assert client.get("/api/status").json()["sources"]["test"] == "ok"
+        assert client.get("/api/status").json()["ai_provider"] == "local"
 
 
 @pytest.mark.skipif(os.getenv("TEST_PG") != "1", reason="requires PostgreSQL")
@@ -104,3 +147,15 @@ def test_postgres_isolated(monkeypatch):
         row["btc"], row["dxy"] = None, 100
         database.write_rows(conn, row)
         assert conn.execute("SELECT btc, dxy FROM observations").fetchall() == [(200, 100)]
+
+
+@pytest.mark.skipif(os.getenv("TEST_PG") != "1", reason="requires PostgreSQL")
+def test_reports_mode_migration_preserves_existing_rows():
+    from pathlib import Path
+    migration = Path(database.__file__).with_name("schema.sql").read_text(encoding="utf-8").split("ALTER TABLE reports DROP CONSTRAINT", 1)[1]
+    with database.connect() as conn:
+        conn.execute("CREATE TEMP TABLE reports (mode text NOT NULL CHECK (mode IN ('local', 'openai'))) ON COMMIT DROP")
+        conn.execute("INSERT INTO reports VALUES ('local'), ('openai')")
+        conn.execute("ALTER TABLE reports DROP CONSTRAINT" + migration)
+        conn.execute("INSERT INTO reports VALUES ('openrouter')")
+        assert conn.execute("SELECT mode FROM reports ORDER BY mode").fetchall() == [("local",), ("openai",), ("openrouter",)]

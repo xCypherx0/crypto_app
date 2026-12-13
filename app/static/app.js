@@ -254,7 +254,7 @@
     $$('.updated').forEach(e=>e.textContent=datetime(s.updated_at));
     $('#side-updated').textContent=s.updated_at?`Обновлено: ${datetime(s.updated_at)}`:'Данные еще не обновлялись';
     $('#side-mode').textContent=s.refreshing?'Обновление данных':s.updated_at?'Данные доступны':'Ожидание данных';$('.status-dot').classList.toggle('ok',!!s.updated_at);
-    $('#ai-badge').textContent=s.ai_enabled?'AI · OPENAI':'ЛОКАЛЬНЫЙ РЕЖИМ';
+    $('#ai-badge').textContent=s.ai_provider==='openrouter'?'AI · OPENROUTER':s.ai_provider==='openai'?'AI · OPENAI':s.ai_provider==='local'?'ЛОКАЛЬНЫЙ РЕЖИМ':s.ai_enabled?'AI · OPENAI':'ЛОКАЛЬНЫЙ РЕЖИМ';
     const failures = Object.entries(s.sources || {}).filter(([,v])=>v.startsWith('error:'));
     const alert = $('#source-alert');
     alert.classList.toggle('hidden', failures.length===0);
@@ -291,9 +291,9 @@
     $('#refresh').disabled=false}});
   function renderHistory(){const r=state.reports;
     $('#history-count').textContent=r.length;
-    $('#history').innerHTML=r.length?r.map(x=>`<button class="history-item" data-id="${esc(x.id)}"><b>${esc(x.question||'Обзор рынка')}</b><small>${datetime(x.created_at)} · ${x.mode==='openai'?'AI':'Локально'}</small></button>`).join(''):'<div class="empty">Здесь появятся ваши обзоры и ответы.</div>'; $$('#history .history-item').forEach(el=>el.addEventListener('click',()=>{const item=r.find(x=>String(x.id)===el.dataset.id);
+    $('#history').innerHTML=r.length?r.map(x=>`<button class="history-item" data-id="${esc(x.id)}"><b>${esc(x.question||'Обзор рынка')}</b><small>${datetime(x.created_at)} · ${x.mode==='openrouter'?'OpenRouter':x.mode==='openai'?'AI':'Локально'}</small></button>`).join(''):'<div class="empty">Здесь появятся ваши обзоры и ответы.</div>'; $$('#history .history-item').forEach(el=>el.addEventListener('click',()=>{const item=r.find(x=>String(x.id)===el.dataset.id);
     if(item)showReport(item)}));}
-  function showReport(r){$('#chat').innerHTML=`${r.question?`<div class="message user"><span class="message-label">ВАШ ВОПРОС</span>${esc(r.question)}</div>`:''}<div class="message"><span class="message-label">${r.mode==='openai'?'AI-АНАЛИТИК':'ЛОКАЛЬНЫЙ ОБЗОР'} · ${datetime(r.created_at)}</span>${esc(r.answer)}</div>`;}
+  function showReport(r){$('#chat').innerHTML=`${r.question?`<div class="message user"><span class="message-label">ВАШ ВОПРОС</span>${esc(r.question)}</div>`:''}<div class="message"><span class="message-label">${r.mode==='openrouter'?'OPENROUTER':r.mode==='openai'?'AI-АНАЛИТИК':'ЛОКАЛЬНЫЙ ОБЗОР'} · ${datetime(r.created_at)}</span>${esc(r.answer)}</div>`;}
   async function loadReports(){try{const x=await api('/api/reports');
     state.reports=Array.isArray(x)?x:(x.reports||[]);
     renderHistory()}catch{$('#history').innerHTML='<div class="empty">История сейчас недоступна.</div>'}}
