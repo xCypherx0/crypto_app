@@ -12,6 +12,19 @@ def verify(page, width):
         assert page.evaluate("document.documentElement.scrollWidth") <= width
         if section == "overview":
             assert page.locator(".coin").count() == 8
+            page.click("#asset-picker-trigger")
+            page.wait_for_selector("#asset-picker:popover-open")
+            assert page.locator("#asset-options [role=option]").count() == 8
+            page.fill("#asset-search", "nothing")
+            assert page.is_visible("#asset-picker-empty")
+            page.fill("#asset-search", "sol")
+            page.click('#asset-options [data-symbol="SOL"]')
+            assert page.inner_text("#asset-name") == "Solana"
+            page.click("#asset-picker-trigger")
+            page.press("#asset-search", "Escape")
+            assert not page.is_visible("#asset-picker")
+            page.click('.coin[data-symbol="BTC"]')
+            assert page.inner_text("#asset-name") == "Bitcoin"
             page.click(".how")
             page.wait_for_selector("#guide")
             page.keyboard.press("Escape")
@@ -29,18 +42,45 @@ def verify(page, width):
                 assert page.is_visible("#source-alert")
                 page.keyboard.press("Escape")
         elif section == "liquidity":
+            assert page.locator("#components .trend").count() == 5
             page.click('[data-weeks="13"]')
             assert "13 недель" in page.inner_text("#correlation")
             page.click('[data-weeks="26"]')
             assert "26 недель" in page.inner_text("#correlation")
         elif section == "signals":
             assert page.locator("#signals-table tbody tr").count() == 8
+            page.click('[data-field="nfci"] button')
+            page.click('[data-span="104"]')
+            assert "NFCI" in page.inner_text("#signal-value")
+            page.hover("#signal-plot")
+            page.wait_for_selector("#signal-plot .tooltip")
+            page.click("#score-reset")
+            assert "из 100" in page.inner_text("#signal-value")
+            page.click('[data-sample="long"]')
+            assert page.locator("#effectiveness tbody tr").count() == 8
         elif section == "analogs":
             assert page.locator("#analogs-table tbody tr").count() == 3
+            for weeks in [4, 13, 26]:
+                page.click(f'[data-period="{weeks}"]')
+                count = int(page.locator("#window-metrics .metric-value").first.inner_text())
+                assert page.locator("#window-plot rect").count() == count
+            page.click('[data-outcome="drawdown"]')
+            page.hover("#window-plot")
+            assert "Просадка" in page.inner_text("#window-plot .tooltip")
             page.click('[data-mode="factors"]')
             assert page.locator("#analogs-table tbody tr").count() == 3
         else:
             assert page.is_visible("#question")
+        if section in ("signals", "liquidity", "analogs"):
+            page.click(f"#{section} .explain")
+            page.wait_for_selector(".assistant-panel #question")
+            assert "BTC" in page.input_value("#question")
+            page.fill("#question", "Мой черновик")
+            page.click(".assistant-close")
+            page.click(f"#{section} .explain")
+            assert page.input_value("#question") == "Мой черновик"
+            page.fill("#question", "")
+            page.click(".assistant-close")
         print(width,section,"OK")
 
 
@@ -88,6 +128,8 @@ def verify_assistant(page, width):
     page.click('[data-page="signals"]')
     page.click(".assistant-launcher")
     assert page.input_value("#question") == "Как изменился DXY?"
+    page.press("#question", "Shift+Enter")
+    assert "\n" in page.input_value("#question") and not requests
     page.press("#question", "Enter")
     page.wait_for_selector(".pending")
     assert "Как изменился DXY?" in page.inner_text(".message.user")
@@ -110,7 +152,9 @@ def verify_assistant(page, width):
     page.click(".assistant-launcher")
     assert page.is_visible("#question:focus")
     page.click('[data-page="overview"]')
-    page.select_option("#asset-select", "ETH")
+    page.click("#asset-picker-trigger")
+    page.fill("#asset-search", "ETH")
+    page.press("#asset-search", "Enter")
     assert page.inner_text("#asset-name") == "Ethereum"
     page.click(".assistant-launcher")
     page.click("#new-chat")

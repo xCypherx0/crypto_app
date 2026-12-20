@@ -57,7 +57,7 @@
 
   function updatePrompt() {
     const section = window.location.hash.slice(1);
-    const coin = markets.symbol;
+    const coin = ['signals','analogs','liquidity'].includes(section)?'BTC':markets.symbol;
     const [label, suggestion] = (section==='' || section==='overview') && coin!=='BTC'
       ? [`Как изменилась цена ${coin}?`, `Как изменилась цена ${coin} за последние сутки?`]
       : Object.hasOwn(prompts, section) ? prompts[section] : prompts.overview;
@@ -130,6 +130,18 @@
     }
   }
 
+  let suggested='';
+  question.addEventListener('input',()=>{suggested='';});
+  document.addEventListener('explain',event=>{
+    if(panel.hidden) show();
+    if((!question.value.trim()||question.value===suggested) && !question.disabled && event.detail){
+      suggested=event.detail;
+      question.value=suggested;
+      question.dataset.scope='BTC';
+      question.setSelectionRange(0,0);
+    }
+    if(!question.disabled)question.focus({preventScroll:true});
+  });
   launcher.addEventListener('click', () => {
     if (isAnalyst()) focusFullChat();
     else show();
@@ -142,6 +154,7 @@
   });
   prompt.addEventListener('click', () => {
     if (question.disabled || question.value) return;
+    if(['#liquidity','#signals','#analogs'].includes(location.hash))question.dataset.scope='BTC';
     question.value = prompt.dataset.question;
     question.focus({preventScroll: true});
   });

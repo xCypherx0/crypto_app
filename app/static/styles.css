@@ -30,7 +30,7 @@
 * {box-sizing:border-box}
 body,h1,h2,h3,p {margin:0}
 a {color:inherit;text-decoration:none}
-button,input {font:inherit;color:inherit;background:none;border:0;padding:0}
+button,input,textarea {font:inherit;color:inherit;background:none;border:0;padding:0}
 button {cursor:pointer}
 button:disabled {opacity:.48;cursor:default}
 :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
@@ -105,7 +105,6 @@ dialog p {line-height:1.6}
 .price-header {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .instrument {position:relative;border-radius:9px;font-size:27px}
 .instrument:focus-within {outline:2px solid var(--accent);outline-offset:3px}
-#asset-select {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px}
 #asset-pair,#quote-time,#price-note {font-size:12px;font-weight:550;color:var(--muted);letter-spacing:0}
 #price-note {margin:0 0 12px}
 #asset-pair {font-weight:650;background:#f2f4f8;border-radius:8px;padding:5px 9px}
@@ -180,8 +179,6 @@ canvas {display:block;width:100%;height:100%;cursor:crosshair}
 .section-title {border-top:1px solid var(--line);padding-top:26px;margin:36px 0 15px}
 .page-head {margin-bottom:25px}
 .page-head p {max-width:76ch}
-.insight {margin:16px 0 20px;font-size:14px;max-width:98ch;padding-left:14px;border-left:3px solid #9399e6;color:#444d69}
-#signals td small {font-size:13px;max-width:54ch}
 #coins-note {font-size:11px}
 @media(min-width:1021px) and (max-width:1120px){.top-actions {gap:10px}.market-ticker {gap:6px}#nav a {font-size:13px}}
 
@@ -199,18 +196,11 @@ th:last-child,td:last-child {padding-right:0}
 td:not(:first-child) {white-space:nowrap}
 tbody tr:hover {background:#f7f8fd}
 #analogs-table {margin-top:20px}
-#analogs-description {max-width:78ch}
 .metrics {border-block:1px solid var(--line);padding-block:20px;margin-bottom:32px}
 .metric {flex:1}
 .metric-value {font-weight:600;font-size:clamp(20px,1.8vw,27px);letter-spacing:-.03em;margin:4px 0}
 .metric-detail {font-size:12px}
 .shift-control {margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
-.kicker,.correlation strong {font-weight:600}
-.correlation {color:var(--muted);font-size:13px;margin:12px 0}
-.correlation strong {color:var(--ink);margin-right:8px}
-.component {display:grid;grid-template-columns:1fr 15% 1fr;gap:12px;align-items:center;padding:17px 0;border-bottom:1px solid var(--line)}
-.component h3 {font-weight:600;font-size:15px;letter-spacing:-.01em}
-.component p {margin:0;text-align:right;font-size:13px}
 
 /* Dialogues */
 .analyst-grid {display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,25%,370px);gap:var(--gutter);height:max(500px,calc(100dvh - 320px));border-top:1px solid var(--line)}
@@ -241,7 +231,7 @@ tbody tr:hover {background:#f7f8fd}
 .chat-error button,.empty button {font-weight:600;text-decoration:underline}
 .chat-form {display:flex;gap:8px;align-items:center;flex:none;background:white;border:1px solid #dbe0ef;border-radius:13px;padding:8px 8px 8px 16px}
 .chat-form:focus-within {border-color:var(--accent)}
-.chat-form input {min-width:0;flex:1;outline:none}
+.chat-form textarea {min-width:0;flex:1;outline:none;resize:none;field-sizing:content;min-height:1.55em;max-height:7.5em;overflow-y:auto;line-height:1.5}
 .chat-form button {display:grid;place-items:center;background:var(--ink);color:white;width:36px;height:36px;border-radius:9px}
 .chat-form button:hover {background:#444743}
 .disclaimer {font-size:11px;margin-top:8px;text-align:center;color:var(--muted)}
@@ -277,14 +267,11 @@ tbody tr:hover {background:#f7f8fd}
   .chart-controls {flex-wrap:wrap}
   .macro {grid-template-columns:1fr}
   .macro .market {border:0;padding:0}
-  #signals td small {max-width:none}
   .metrics {display:grid;grid-template-columns:1fr 1fr;gap:18px}
   .metric-detail {max-width:none}
   .section-title,.page-head,.card-head,.shift-control {align-items:flex-start;flex-wrap:wrap}
   .asof {text-align:left;flex-shrink:1}
   .asof strong {display:inline;margin-left:6px}
-  .component {grid-template-columns:1fr auto;gap:5px}
-  .component p {grid-column:1/-1;text-align:left}
   .analyst-grid {grid-template-columns:minmax(0,1fr);height:auto}
   .analyst-grid .chat-card {height:max(425px,calc(100dvh - 270px))}
   .history-card {padding-left:0;border:0;border-top:1px solid var(--line)}
@@ -342,7 +329,7 @@ tbody tr:hover {background:#f7f8fd}
   h2 {font-size:20px}
   .page-head {margin-bottom:20px}
   .analyst-grid .chat-card {height:max(410px,calc(100dvh - 330px))}
-  .chat-form input {font-size:16px}
+  .chat-form textarea {font-size:16px}
   .chat-actions {gap:6px}
   .chat-actions .button {font-size:12px;padding:8px;gap:3px}
   .message {font-size:14px}
