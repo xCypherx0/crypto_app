@@ -32,6 +32,23 @@ class AnalyticsTests(unittest.TestCase):
         self.assertGreater(result["summary"]["available_signals"], 3)
         self.assertIsNone(next(s for s in result["signals"] if s["id"] == "btc_vol")["score"])
 
+    def test_chart_series_are_consistent_with_summary(self):
+        result = analyze(sample())
+        history = result["signal_history"]
+        self.assertEqual(len(history), 104)
+        self.assertEqual(history[-1]["score"], result["summary"]["score"])
+        for signal in result["signals"]:
+            self.assertEqual(history[-1][signal["id"]], signal["value"])
+        for mode, field in (("score", "analogs"), ("factors", "factor_analogs")):
+            for row in result[field]:
+                points = result["observations"][mode][str(row["weeks"])]
+                self.assertEqual(len(points), row["count"])
+                self.assertEqual(points[-5:], row["examples"])
+                self.assertNotIn("samples", row)
+                if points:
+                    self.assertAlmostEqual(np.median([p["return"] for p in points]),
+                                           row["median_return"], places=3)
+
     def test_historical_points_do_not_change_with_future_data(self):
         df = sample()
         cutoff = pd.Timestamp("2023-12-29")

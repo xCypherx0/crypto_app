@@ -149,6 +149,11 @@ def analyze(df):
     same_factors = factors.eq(factors.iloc[-1]).all(axis=1)
     analogs = find_analogs(week, close_score)
     factor_analogs = find_analogs(week, same_factors)
+    # Отдельные ряды для графиков. В запрос к модели попадают только сводные показатели.
+    observations = {key: {str(row["weeks"]): row.pop("samples") for row in rows}
+                    for key, rows in (("score", analogs), ("factors", factor_analogs))}
+    signal_history = [{"date": t, "score": score.at[t], **values.loc[t].to_dict()}
+                      for t in weeks[-104:]]
     effectiveness = []
     forward13 = (week.btc.shift(-13) / week.btc - 1) * 100
     for key, (name, _) in NAMES.items():
@@ -159,7 +164,8 @@ def analyze(df):
         effectiveness.append({"id": key, "name": name, "recent": _stats(recent), "long": _stats(selected)})
     daily_btc = data.btc.dropna()
     daily = [{"date": date, "btc": btc} for date, btc in daily_btc.items() if btc > 0]
-    return _clean({"daily": daily, "factor_analogs": factor_analogs, "summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
+    return _clean({"signal_history": signal_history, "observations": observations,
+                   "daily": daily, "factor_analogs": factor_analogs, "summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
 
 
 def find_analogs(week, eligible):
@@ -181,5 +187,5 @@ def find_analogs(week, eligible):
             dd = (path / path.cummax() - 1).min() * 100
             examples.append({"date": weeks[i], "return": future.iloc[i], "drawdown": dd})
         returns = future.iloc[selected]
-        analogs.append({"weeks": h, "count": len(selected), "median_return": returns.median() if len(selected) else None, "positive_share": (returns > 0).mean() * 100 if len(selected) else None, "worst_drawdown": min((x["drawdown"] for x in examples), default=None), "examples": examples[-5:]})
+        analogs.append({"weeks": h, "count": len(selected), "median_return": returns.median() if len(selected) else None, "positive_share": (returns > 0).mean() * 100 if len(selected) else None, "worst_drawdown": min((x["drawdown"] for x in examples), default=None), "examples": examples[-5:], "samples": examples})
     return analogs
