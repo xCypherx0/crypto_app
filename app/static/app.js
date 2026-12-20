@@ -18,7 +18,8 @@
   }
   const translate = v => ({bullish:'Позитивный',bearish:'Негативный',neutral:'Нейтральный',positive:'Позитивный',negative:'Негативный',high:'Высокий',low:'Низкий',medium:'Умеренный',risk_on:'Risk-on',risk_off:'Risk-off',unknown:'Нет данных'}[String(v||'').toLowerCase()] || val(v));
   async function api(url, opts) { const r=await fetch(url,opts); if(!r.ok){let msg='Ошибка сервера';try{const x=await r.json();msg=x.detail||x.error||msg}catch{} throw new Error(typeof msg==='string'?msg:'Ошибка сервера');} return r.json(); }
-  function showPage(){let name=location.hash.slice(1)||'overview'; if(!['overview','signals','liquidity','analogs','analyst'].includes(name)) name='overview'; $$('.page').forEach(e=>e.classList.toggle('hidden',e.id!==name)); $$('#nav a').forEach(e=>e.classList.toggle('active',e.dataset.page===name)); $('#crumb').textContent=({overview:'Обзор',liquidity:'Ликвидность GLI',signals:'Сигналы',analogs:'Аналоги',analyst:'AI-аналитик'})[name]; window.scrollTo(0,0);
+  function showPage(){let name=location.hash.slice(1)||'overview'; if(!['overview','signals','liquidity','analogs','analyst'].includes(name)) name='overview'; $$('.page').forEach(e=>e.classList.toggle('hidden',e.id!==name)); $$('#nav a').forEach(e=>e.classList.toggle('active',e.dataset.page===name)); document.title = 'MacroBTC · ' + $('#nav .active').title;
+    window.scrollTo(0,0);
     requestAnimationFrame(()=>{
       drawCharts();
       if(name==='analyst') $('#chat').scrollTop=$('#chat').scrollHeight;
@@ -27,28 +28,67 @@
   window.addEventListener('hashchange',showPage); showPage();
   function metric(label,value,detail){return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-detail">${detail}</div></div>`;}
   function table(headers,rows){return `<div class="table-scroll"><table class="data-table"><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
+  function signed(value) {
+    return value == null ? '—' : `<span class="${value<0?'negative':'positive'}">${pct(value)}</span>`;
+  }
+  function spark(values) {
+    const nums=values.filter(Number.isFinite);
+    if(nums.length<2) return '';
+    const low=Math.min(...nums), spread=Math.max(...nums)-low||1;
+    const points=nums.map((v,i)=>[1+i*88/(nums.length-1),27-(v-low)*24/spread].join(',')).join(' ');
+    return `<svg viewBox="0 0 90 30" class="spark" aria-hidden="true"><polyline points="${points}" fill="none" stroke="${nums.at(-1)>=nums[0]?'#108162':'#c84636'}" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+  }
+  function renderDesk(d){
+    const s=d.summary;
+    const score=s.score;
+    const risk=score==null?'':score<40?'negative':score>=70?'positive':'';
+    $('#macro-snapshot').innerHTML=`
+      <div class="scoreline"><strong>${num(score,1)}</strong><small>/ 100</small><span class="${risk}">${esc(s.regime)}</span></div>
+      <div class="scale" aria-hidden="true">${Array.from({length:36},(_,i)=>`<i class="${i<Math.round(score*.36)?risk+' filled':''}"></i>`).join('')}</div>
+      <div class="asof-row"><span>${date(s.as_of)}</span><span>Риск BTC · ${esc(s.risk).toLowerCase()}</span></div>`;
+    const recent=d.series.slice(-14);
+    const factors=[['DXY','Индекс доллара','dxy','dxy13'],['US 2Y','Облигации США','dgs2','us2'],['GLI','Ликвидность','dg','gli'],['NFCI','Финансовые условия','nfci','nfci']];
+    $('#market-rows').innerHTML=factors.map(([name,desc,key,id])=>{
+      const points=key==='dg'? d.gli.slice(-4).map(x=>x.gli) : recent.map(x=>x[key]);
+      const value=key==='dg'?d.gli.at(-1)?.gli:recent.at(-1)?.[key];
+      const at=key==='dg'?d.gli.at(-1)?.date:d.signals.find(x=>x.id===id)?.as_of;
+      return `<div class="market-row"><div><b>${name}</b><small>${desc}</small></div>${spark(points)}<div><b>${num(value,key==='nfci'?3:2)}${key==='dgs2'&&value!=null?'%':''}</b><small>${at?date(at).split(' ').slice(0,2).join(' '):'—'}</small></div></div>`;
+    }).join('');
+    $('#analog-preview').innerHTML=table(['Горизонт','Случаев','Медианная доходность','Доля роста','Худшая просадка'],
+      d.analogs.map(x=>`<tr><td>${x.weeks} нед.</td><td>${x.count}</td><td>${signed(x.median_return)}</td><td>${x.positive_share==null?'—':num(x.positive_share)+'%'}</td><td>${signed(x.worst_drawdown)}</td></tr>`));
+  }
+  function updateQuote(){
+    const daily=state.data?.daily;
+    if(!daily?.length){
+      $('#btc-summary').textContent='Нет данных';
+      $('#period-returns').replaceChildren();
+      return;
+    }
+    const live=state.price?.live, last=daily.at(-1);
+    const value=live?state.price.price:last.btc;
+    const end=Date.parse(live && state.price.at ? state.price.at.slice(0,10) : last.date);
+    const change=days=>{
+      const start=days==='all'?daily[0]:daily.findLast(p=>p.date<=new Date(end-days*86400000).toISOString().slice(0,10));
+      return start?.btc?(value/start.btc-1)*100:null;
+    };
+    const range=state.ranges.overview;
+    const horizon={30:'за 30 дней',90:'за 90 дней',180:'за 180 дней',365:'за год',all:'за все время'};
+    $('#btc-summary').innerHTML=`<strong>${money(value)}</strong><div>${signed(change(range))} ${horizon[range]}${live?'':' · '+date(last.date)}</div>`;
+    $('#period-returns').innerHTML=[[7,'Неделя'],[30,'Месяц'],[90,'Квартал'],[180,'Полгода'],[365,'Год']].map(([n,label])=>
+      `<div><small>${label}</small>${signed(change(n))}</div>`).join('');
+  }
   function render(){const d=state.data;
     if(!d)return;
     const s=d.summary||{}, signals=d.signals||[], gli=d.gli||[], latest=gli.at(-1)||{};
-    $('#metrics').innerHTML=metric('Bitcoin / USD',money(s.btc),`Недельный срез · ${date(s.as_of)}`)+metric('Макрооценка',num(s.score),'Шкала от 0 до 100')+metric('Режим рынка',translate(s.regime),`Учтено факторов: ${s.available_signals} из 7`)+metric('Риск BTC',translate(s.risk),'На основе волатильности BTC');
-    const cards = $$('#metrics .metric');
-    const prices = (d.series||[]).slice(-20).map(p=>p.btc).filter(Number.isFinite);
-    if(prices.length>1){
-      const low=Math.min(...prices), spread=Math.max(...prices)-low || 1;
-      const pts=prices.map((v,i)=>[i*74/(prices.length-1)+1,25-(v-low)/spread*22].join(',')).join(' ');
-      cards[0].insertAdjacentHTML('beforeend', `<svg class="mini-chart" viewBox="0 0 76 28" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#f4bc64" stroke-width="1.7" stroke-linejoin="round"/></svg>`);
-    }
-    if(Number.isFinite(s.score)){
-      const color=s.score<40?'#fa927c':s.score<70?'#f4bc64':'#53e3b2';
-      cards[1].insertAdjacentHTML('beforeend', `<svg class="mini-chart" viewBox="0 0 76 28" aria-hidden="true">${Array.from({length:10},(_,i)=>`<rect x="${i*7.6}" y="6" rx="1.5" width="5" height="16" fill="${i<Math.round(s.score/10)?color:'#34434a'}"/>`).join('')}</svg>`);
-    }
+    renderDesk(d);updateQuote();
     $('#liquidity-metrics').innerHTML=metric('Индекс GLI',num(latest.gli),'Последнее значение')+metric('Доступность GLI',date(latest.date),'Месяц закрыт за 20 дней до этой даты')+metric('Bitcoin / USD',money(s.btc),`Недельный срез · ${date(s.as_of)}`)+metric('Фаза GLI',val(latest.phase),'Последняя доступная фаза');
-    $('#pulse-list').innerHTML=signals.length?signals.slice(0,5).map(x=>`<div class="pulse-item"><div><strong>${esc(x.name)}</strong><small>${signalValue(x)} · ${date(x.as_of)}</small></div><span class="pill ${x.status === 'Риск' ? 'risk' : 'neutral'}">${translate(x.status)}</span></div>`).join(''):'<div class="empty">Сигналы пока недоступны</div>';
     const names={dg:'Изменение за 6 мес.',cb:'Центробанки',psl:'Частный сектор',xb:'Потоки капитала',spr:'Денежные спреды'};
     $('#components').innerHTML=Object.entries(names).map(([k,n])=>`<div class="component"><h3>${n} · ${k.toUpperCase()}</h3><strong>${num(latest[k])}</strong><p>Последнее доступное значение · ${date(latest.date)}</p></div>`).join('');
-    $('#signals-table').innerHTML=signals.length?table(['Индикатор','Значение','Состояние','Оценка','Дата'],signals.map(x=>`<tr><td>${esc(x.name)}${x.description?`<small>${esc(x.description)}</small>`:''}</td><td>${signalValue(x)}</td><td><span class="pill ${x.status === 'Риск' ? 'risk' : 'neutral'}">${translate(x.status)}</span></td><td>${num(x.score)}</td><td>${date(x.as_of)}</td></tr>`)):'<div class="empty">Нет доступных сигналов</div>';
-    $('#effectiveness').innerHTML=(d.effectiveness||[]).length?(d.effectiveness||[]).map(x=>`<div class="component"><h3>${esc(x.name)}</h3><strong>${pct(x.recent?.median_return)}</strong><p>Последние 5 лет: медианная доходность · ${num(x.recent?.count,0)} наблюдений</p><p>Доля положительных: ${x.recent?.positive_share==null?'—':num(x.recent.positive_share)+'%'}</p><p>Вся история: ${pct(x.long?.median_return)} · ${num(x.long?.count,0)} наблюдений · ${x.long?.positive_share==null?'—':num(x.long.positive_share)+'%'} положительных</p></div>`).join(''):'<div class="empty">Недостаточно данных для оценки результативности</div>';
-    const a=(state.analogsMode === 'factors' ? d.factor_analogs : d.analogs)||[]; $('#analogs-table').innerHTML=a.length?table(['Горизонт','Наблюдений','Медианная доходность','Положительных','Худшая просадка','Примеры'],a.map(x=>`<tr><td>${num(x.weeks,0)} нед.</td><td>${num(x.count,0)}</td><td>${pct(x.median_return)}</td><td>${x.positive_share==null?'—':num(x.positive_share)+'%'}</td><td>${pct(x.worst_drawdown)}</td><td>${(x.examples||[]).map(e=>`${date(e.date)}: ${pct(e.return)}`).join('<br>')||'—'}</td></tr>`)):'<div class="empty">Недостаточно данных для поиска аналогов</div>';
+    $('#signals-table').innerHTML=signals.length?table(['Индикатор','Значение','Состояние','Оценка','Дата'],signals.map(x=>`<tr><td>${esc(x.name)}${x.description?`<small>${esc(x.description)}</small>`:''}</td><td>${signalValue(x)}</td><td><span class="pill ${x.status==='Риск'?'risk':x.status==='Благоприятно'?'positive':'neutral'}">${translate(x.status)}</span></td><td>${num(x.score)}</td><td>${date(x.as_of)}</td></tr>`)):'<div class="empty">Нет доступных сигналов</div>';
+    $('#effectiveness').innerHTML=table(['Индикатор','5 лет · медиана','Доля роста','Недель','Вся история · медиана','Доля роста','Недель'],
+      (d.effectiveness||[]).map(x=>`<tr><td>${esc(x.name)}</td>${[x.recent,x.long].map(row=>
+        `<td>${signed(row.median_return)}</td><td>${row.positive_share==null?'—':num(row.positive_share)+'%'}</td><td>${row.count}</td>`).join('')}</tr>`));
+    const a=(state.analogsMode === 'factors' ? d.factor_analogs : d.analogs)||[]; $('#analogs-table').innerHTML=a.length?table(['Горизонт','Наблюдений','Медианная доходность','Положительных','Худшая просадка','Примеры'],a.map(x=>`<tr><td>${num(x.weeks,0)} нед.</td><td>${num(x.count,0)}</td><td>${signed(x.median_return)}</td><td>${x.positive_share==null?'—':num(x.positive_share)+'%'}</td><td>${signed(x.worst_drawdown)}</td><td>${(x.examples||[]).map(e=>`${date(e.date)}: ${pct(e.return)}`).join('<br>')||'—'}</td></tr>`)):'<div class="empty">Недостаточно данных для поиска аналогов</div>';
     $$('.data-table').forEach(t=>{
       const labels = [...t.querySelectorAll('th')].map(th=>th.textContent);
       t.querySelectorAll('td').forEach(td=>td.dataset.label=labels[td.cellIndex]);
@@ -79,8 +119,8 @@
     const eg=ext('gli'),eb=ext('btc');
     const x=i=>p.l+i*cw/(rows.length-1),y=(v,e)=>p.t+(e[1]-v)*ch/(e[1]-e[0]);
     ctx.font='11px Segoe UI';
-    ctx.fillStyle='#89999f';
-    ctx.strokeStyle='#263138';
+    ctx.fillStyle='#707574';
+    ctx.strokeStyle='#e4e6e5';
     ctx.lineWidth=1;for(let i=0;i<5;i++){let yy=p.t+i*ch/4;
     ctx.beginPath();
     ctx.moveTo(p.l,yy);
@@ -98,7 +138,7 @@
     ctx.beginPath();
     let started=false;rows.forEach((v,i)=>{if(v[k]==null){started=false;return}const xx=x(i),yy=y(Number(v[k]),e);
     if(!started){ctx.moveTo(xx,yy);started=true}else ctx.lineTo(xx,yy)});
-    ctx.stroke()}line('gli',eg,'#53e3b2');line('btc',eb,'#f4bc64');
+    ctx.stroke()}line('gli',eg,'#087f78');line('btc',eb,'#e45b1a');
     let idx=state.hover[id];
     const tip=wrap.querySelector('.tooltip');
     if(idx!=null&&rows[idx]){let row=rows[idx],xx=x(idx);
@@ -108,7 +148,7 @@
     ctx.moveTo(xx,p.t);
     ctx.lineTo(xx,p.t+ch);
     ctx.stroke();
-    ctx.setLineDash([]);[['gli',eg,'#53e3b2'],['btc',eb,'#f4bc64']].forEach(([k,e,c])=>{if(row[k]!=null){ctx.fillStyle=c;
+    ctx.setLineDash([]);[['gli',eg,'#087f78'],['btc',eb,'#e45b1a']].forEach(([k,e,c])=>{if(row[k]!=null){ctx.fillStyle=c;
     ctx.beginPath();
     ctx.arc(xx,y(row[k],e),3,0,Math.PI*2);
     ctx.fill()}});
@@ -127,7 +167,7 @@
   function drawBtc() {
     const canvas = $('#overview-chart');
     if (!canvas || !canvas.offsetWidth) return;
-    const daily = (state.data?.daily || []).filter(p => p.btc != null && Number.isFinite(Number(p.btc)));
+    const daily = state.data?.daily || [];
     let rows = daily.map(p => ({time: Date.parse(p.date), value: Number(p.btc)}))
       .filter(p => Number.isFinite(p.time)).sort ( (a, b) => a.time - b.time );
     const live = state.price || {};
@@ -137,7 +177,7 @@
     }
     const range = state.ranges.overview;
     if (range !== 'all' && rows.length) {
-      const start = rows[rows.length - 1].time - Number(range) * 86400000;
+      const start = (Math.floor(rows.at(-1).time / 86400000) - Number(range)) * 86400000;
       rows = rows.filter(p => p.time >= start);
     }
     const wrap = canvas.parentElement;
@@ -148,10 +188,8 @@
     canvas.height = rect.height * ratio;
     const ctx = canvas.getContext('2d');
     ctx.scale(ratio, ratio);
-    if (rows.length < 2) { $('#btc-summary').textContent = ''; return; }
+    if (rows.length < 2) return;
     const first = rows[0], last = rows[rows.length - 1];
-    const change = first.value ? (last.value / first.value - 1) * 100 : null;
-    $('#btc-summary').innerHTML = `${money(last.value)} <span style="color:${change<0?'#fb9686':'#53e3b2'}">${last.live ? 'LIVE' : `на ${date(last.time)}`} · ${pct(change)} за период</span>`;
     const left = 52, right = 12, top = 14, bottom = 27;
     const width = rect.width - left - right, height = rect.height - top - bottom;
     if (width <= 0 || height <= 0) return;
@@ -162,8 +200,8 @@
     const x = t => left + (t - first.time) / (last.time - first.time || 1) * width;
     const y = v => top + (hi - v) / (hi - lo) * height;
     ctx.font = '11px Segoe UI';
-    ctx.fillStyle = '#89999f';
-    ctx.strokeStyle = '#263138';
+    ctx.fillStyle = '#707574';
+    ctx.strokeStyle = '#e4e6e5';
     for (let i = 0; i < 5; i++) {
       const yy = top + i * height / 4;
       ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(rect.width - right, yy); ctx.stroke();
@@ -179,16 +217,20 @@
     rows.forEach((p, i) => i ? ctx.lineTo(x(p.time), y(p.value)) : ctx.moveTo(x(p.time), y(p.value)));
     ctx.lineTo(x(last.time), top + height); ctx.lineTo(x(first.time), top + height); ctx.closePath();
     const gradient = ctx.createLinearGradient(0, top, 0, top + height);
-    gradient.addColorStop(0, 'rgba(244,188,100,.25)'); gradient.addColorStop(1, 'rgba(244,188,100,0)');
+    gradient.addColorStop(0, 'rgba(238,98,28,.16)'); gradient.addColorStop(1, 'rgba(238,98,28,0)');
     ctx.fillStyle = gradient; ctx.fill();
-    ctx.strokeStyle = '#f4bc64'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = '#e45b1a'; ctx.lineWidth = 1.8; ctx.lineJoin='round'; ctx.beginPath();
     rows.forEach((p, i) => i ? ctx.lineTo(x(p.time), y(p.value)) : ctx.moveTo(x(p.time), y(p.value)));
     ctx.stroke();
-    if (last.live) { ctx.fillStyle = '#f4bc64'; ctx.beginPath(); ctx.arc(x(last.time), y(last.value), 4, 0, Math.PI * 2); ctx.fill(); }
+    if (last.live) {
+      ctx.fillStyle = 'rgba(230,90,25,.15)';
+      ctx.beginPath(); ctx.arc(x(last.time),y(last.value),8,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle = '#e45b1a'; ctx.beginPath(); ctx.arc(x(last.time), y(last.value), 4, 0, Math.PI * 2); ctx.fill(); }
     const tip = wrap.querySelector('.tooltip');
     const idx = state.hover.overview;
     if (idx != null && rows[idx]) {
       const p = rows[idx], xx = x(p.time);
+      ctx.fillStyle='#242524';ctx.beginPath();ctx.arc(xx,y(p.value),4,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle = '#6b8580'; ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(xx,top); ctx.lineTo(xx,top+height); ctx.stroke(); ctx.setLineDash([]);
       tip.innerHTML = `<b>${date(p.time)}</b><br>BTC: ${money(p.value)}${p.live ? ' · LIVE' : ''}`;
       tip.classList.remove('hidden'); tip.style.left = Math.min(Math.max(0,xx+12),rect.width-145)+'px'; tip.style.top='12px';
@@ -205,9 +247,10 @@
     state.overviewMode = button.dataset.mode; state.hover.overview = null;
     $$('#overview-mode button').forEach(item => item.classList.toggle('active', item === button));
     const btc = state.overviewMode === 'btc';
-    $('#overview-chart-title').textContent = btc ? 'Динамика Bitcoin' : 'Ликвидность и Bitcoin';
-    $('#overview-chart-subtitle').textContent = btc ? 'Дневная цена BTC / USD' : 'GLI на дату доступности и BTC на ближайшую предшествующую неделю';
-    $('#btc-summary').classList.toggle('hidden', !btc);
+    const month = $('#overview [data-range="30"]');
+    month.disabled = !btc;
+    if (!btc && state.ranges.overview === '30') $('#overview [data-range="90"]').click();
+    $('#overview-legend').hidden = btc;
     $('#overview-legend').innerHTML = btc ? '<span><i class="amber"></i> BTC / USD</span>' : '<span><i class="mint"></i> GLI</span><span><i class="amber"></i> BTC / USD</span>';
     drawChart('overview');
   }));
@@ -215,7 +258,7 @@
     state.analogsMode = button.dataset.mode;
     $$('#analogs-mode button').forEach(item => item.classList.toggle('active', item === button));
     $('#analogs-description').textContent = state.analogsMode === 'score'
-      ? 'Оценка отличается не более чем на ±10 пунктов. Окна не пересекаются; при совпадении балла факторы могут различаться.'
+      ? 'Оценка отличается не более чем на 10 пунктов. Окна не пересекаются. При совпадении балла факторы могут различаться.'
       : 'Совпадают знаки DXY за 13 недель и роста GLI, а также условие роста US2 более 0,25 п.п. Окна не пересекаются.';
     render();
   }));
@@ -260,10 +303,10 @@
       if (xx > 0 && yy > 0) correlation = xy / Math.sqrt(xx * yy);
     }
     const horizon = weeks === 0
-      ? 'ретроспективной доходностью BTC за предыдущие 13 недель'
-      : `форвардной доходностью BTC за ${weeks} недель после даты доступности`;
+      ? 'предыдущие 13 недель'
+      : `следующие ${weeks} недель`;
     $('#correlation').innerHTML = `<strong>Корреляция: ${num(correlation)}</strong>
-      <span>Изменение GLI и ${horizon} · пар: ${pairs.length}. Все доступные данные; корреляция не является прогнозом.</span>`;
+      <span>Изменение GLI и доходность BTC за ${horizon} · ${pairs.length} пар за всю историю. Корреляция не является прогнозом.</span>`;
   }
   $$('#shift button').forEach(button => button.addEventListener('click', () => {
     state.shift = Number(button.dataset.weeks);
@@ -273,17 +316,20 @@
     drawChart('liquidity');
   }));
   $$('.range[data-chart] button').forEach(b=>b.addEventListener('click',()=>{let holder=b.parentElement;holder.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
-    state.ranges[holder.dataset.chart]=b.dataset.range;
+    state.ranges[holder.dataset.chart]=b.dataset.range;updateQuote();
     state.hover[holder.dataset.chart]=null;
     drawChart(holder.dataset.chart)})); window.addEventListener('resize',drawCharts);
   function renderStatus(){const s=state.status||{};
     $$('.updated').forEach(e=>e.textContent=datetime(s.updated_at));
-    $('#side-updated').textContent=s.updated_at?`Обновлено: ${datetime(s.updated_at)}`:'Данные еще не обновлялись';
-    $('#side-mode').textContent=s.refreshing?'Обновление данных':s.updated_at?'Данные доступны':'Ожидание данных';$('.status-dot').classList.toggle('ok',!!s.updated_at);
+    $('#side-updated').textContent=s.updated_at?`Проверка в ${new Date(s.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Данные еще не обновлялись';
+    $('#side-updated').title=datetime(s.updated_at);
     $('#ai-badge').textContent=s.ai_provider==='openrouter'?'AI · OpenRouter':s.ai_provider==='openai'?'AI · OPENAI':s.ai_provider==='local'?'Локальный режим':s.ai_enabled?'AI · OPENAI':'Локальный режим';
     const failures = Object.entries(s.sources || {}).filter(([,v])=>v.startsWith('error:'));
     const alert = $('#source-alert');
-    alert.classList.toggle('hidden', failures.length===0);
+    const info = $('#source-info');
+    info.classList.toggle('hidden', !failures.length);
+    info.textContent = 'Не обновились · ' + failures.length;
+    if (!failures.length && alert.matches(':popover-open')) alert.hidePopover();
     alert.textContent = 'Не обновились ' + failures.map(([k])=>({dgs2:'ставка США 2Y',nfci:'NFCI',baa10y:'спред Baa'}[k]||k.toUpperCase())).join(', ') +
       '. Сохранены предыдущие значения. Сверьте даты показателей.';
     $('#update-mode').textContent = s.auto ? 'Автообновление раз в час' : 'Ручное обновление';
@@ -293,7 +339,7 @@
     $('#top-price').textContent=money(p.price);$('.market-label i').classList.toggle('is-live', p.live === true);
     $('#price-status').textContent=p.live===true?'LIVE':p.price!=null?'СОХРАНЕНО':'НЕТ ДАННЫХ';
     $('#price-status').title=p.at?`Цена на ${datetime(p.at)}`:'';
-    $('#price-at').textContent = p.at ? datetime(p.at) : '—';}
+    $('.market-ticker').title = p.at ? 'Цена на '+datetime(p.at) : 'Нет данных';}
   async function loadOverview(){try{state.data=await api('/api/overview');
     $('#notice').classList.add('hidden');render()}catch(e){$('#notice').textContent='Не удалось загрузить аналитику: '+e.message;
     $('#notice').classList.remove('hidden')}}
@@ -303,13 +349,12 @@
     const priceChanged = JSON.stringify(state.price) !== JSON.stringify(p);
     state.price=p;
     renderStatus();
-    if (priceChanged && state.data) drawChart('overview');
+    if (priceChanged && state.data) {updateQuote(); drawChart('overview');}
     if(changed||!state.data){await loadOverview(); if($('#notice').classList.contains('hidden'))state.lastUpdate=s.updated_at}}catch(e){state.price=null;
     $('#price-status').textContent='НЕТ СВЯЗИ';
     $('.market-label i').classList.remove('is-live');
-    if(state.data)drawChart('overview');
+    if(state.data){updateQuote();drawChart('overview');}
     state.lastUpdate=undefined;
-    $('#side-mode').textContent='Нет соединения';$('.status-dot').classList.remove('ok');
     $('#notice').textContent='Нет соединения с сервером. Проверьте подключение.';
     $('#notice').classList.remove('hidden')}finally{polling=false}}poll();setInterval(poll,1000);
   $('#refresh').addEventListener('click',async()=>{try{$('#refresh').disabled=true;await api('/api/refresh',{method:'POST'});await poll()}catch(e){$('#notice').textContent='Обновление: '+e.message;
@@ -344,7 +389,7 @@
     // Escape before introducing the only supported inline markup.
     return esc(value).split(/\n\s*\n/).map(p=>`<p>${p.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')}</p>`).join('');
   }
-  function userMessage(question){return `<div class="message user"><span class="message-label">${question?'Вы':'ЗАПРОС ОбзорА'}</span>${question?esc(question):'Обзор рынка'}</div>`;}
+  function userMessage(question){return `<div class="message user"><span class="message-label">${question?'Вы':'Запрос обзора'}</span>${question?esc(question):'Обзор рынка'}</div>`;}
   function renderChat(){
     const rows=currentThread?(threads().get(currentThread)||[]).slice().reverse():[];
     let html=rows.map(r=>`${userMessage(r.question)}<div class="message assistant"><span class="message-label">${r.mode==='openrouter'?'OpenRouter':r.mode==='openai'?'AI-аналитик':'Локальная сводка'} · ${esc(datetime(r.created_at))}</span><div class="message-body">${answerMarkup(r.answer)}</div></div>`).join('');
