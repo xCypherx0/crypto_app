@@ -1,4 +1,5 @@
 """Локальный сервер MacroBTC. Запускать одним процессом uvicorn."""
+from uuid import UUID, uuid4
 import logging
 import os
 import subprocess
@@ -64,13 +65,18 @@ def rebuild_gli():
         app.state.sources = {**app.state.sources, "gli": "error: пересчет не завершен"}
 
 
-def make_report(question, local_only=False):
+def make_report(question, local_only=False, thread_id=None):
+    history = database.conversation(thread_id) if thread_id else []
+    if thread_id and not history:
+        raise HTTPException(404, "Диалог не найден. Начните новый чат.")
     data = app.state.overview
     if local_only:
         answer, mode = analyst.local_report(data, question), "local"
     else:
-        answer, mode = analyst.generate(data, question)
-    return database.save_report(question, answer, mode, data["summary"]["as_of"])
+        answer, mode = analyst.generate(data, question, history)
+        if question and mode == "local" and analyst.enabled():
+            raise HTTPException(503, "Модель временно недоступна. Повторите отправку.")
+    return database.save_report(question, answer, mode, data["summary"]["as_of"], thread_id or uuid4())
 
 
 @asynccontextmanager
@@ -137,12 +143,13 @@ def refresh(tasks: BackgroundTasks):
 
 
 class ReportRequest(BaseModel):
+    thread_id: UUID | None = None
     question: str = Field("", max_length=1200)
 
 
 @app.post("/api/reports")
 def report(payload: ReportRequest):
-    return make_report(payload.question.strip())
+    return make_report(payload.question.strip(), thread_id=payload.thread_id)
 
 
 @app.get("/api/reports")

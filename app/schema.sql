@@ -24,5 +24,8 @@ CREATE TABLE IF NOT EXISTS sync_state (
     sources jsonb NOT NULL
 );
 
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS thread_id uuid NOT NULL DEFAULT gen_random_uuid();
+CREATE INDEX IF NOT EXISTS reports_thread_idx ON reports(thread_id, id);
+
 ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_mode_check;
 ALTER TABLE reports ADD CONSTRAINT reports_mode_check CHECK (mode IN ('local', 'openai', 'openrouter'));

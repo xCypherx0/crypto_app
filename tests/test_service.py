@@ -118,7 +118,7 @@ def test_http(monkeypatch):
         monkeypatch.setenv(flag, "0")
     frame = sources.load_seed()
     monkeypatch.setattr(database, "initialize", lambda: (frame, (None, {})))
-    monkeypatch.setattr(database, "save_report", lambda q, a, m, d: {"answer": a, "mode": m})
+    monkeypatch.setattr(database, "save_report", lambda q, a, m, d, thread_id: {"answer": a, "mode": m})
     monkeypatch.setattr(database, "save_refresh", lambda c, s: None)
     monkeypatch.setattr(sources, "refresh", lambda f: (f.iloc[:0], {"test": "ok"}))
     with TestClient(main.app) as client:
@@ -159,3 +159,18 @@ def test_reports_mode_migration_preserves_existing_rows():
         conn.execute("ALTER TABLE reports DROP CONSTRAINT" + migration)
         conn.execute("INSERT INTO reports VALUES ('openrouter')")
         assert conn.execute("SELECT mode FROM reports ORDER BY mode").fetchall() == [("local",), ("openai",), ("openrouter",)]
+
+def test_chat_context(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_OPENROUTER", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy")
+    post = Mock(return_value=httpx.Response(200, request=httpx.Request("POST", "https://example.org"),
+        json={"choices":[{"message":{"content":"Ответ"}}]}))
+    monkeypatch.setattr(httpx, "post", post)
+    history = [{"question":str(i), "answer":"DXY"} for i in range(14)]
+    analyst.generate(overview, "А он?", history)
+    msgs = post.call_args.kwargs["json"]["messages"]
+    assert len(msgs) == 26 and msgs[1]["content"] == "2"
+    assert msgs[-2] == {"role":"assistant", "content":"DXY"}
+    assert msgs[-1] == {"role":"user", "content":"А он?"}
+    analyst.generate(overview, "Новый вопрос")
+    assert len(post.call_args.kwargs["json"]["messages"]) == 2

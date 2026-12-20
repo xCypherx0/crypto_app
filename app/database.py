@@ -52,13 +52,20 @@ def save_refresh(changes, statuses):
             RETURNING updated_at""", (Jsonb(statuses),)).fetchone()[0]
 
 
-def save_report(question, answer, mode, day):
+def conversation(thread_id):
     with connect() as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute("""INSERT INTO reports(question, answer, mode, as_of)
-                      VALUES (%s,%s,%s,%s) RETURNING *""", (question, answer, mode, day))
+        rows = cur.execute("""SELECT question, answer FROM reports
+            WHERE thread_id=%s ORDER BY id DESC LIMIT 12""", (thread_id,)).fetchall()
+        return rows[::-1]
+
+
+def save_report(question, answer, mode, day, thread_id):
+    with connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("""INSERT INTO reports(question, answer, mode, as_of, thread_id)
+                      VALUES (%s,%s,%s,%s,%s) RETURNING *""", (question, answer, mode, day, thread_id))
         return cur.fetchone()
 
 
 def reports():
     with connect() as conn, conn.cursor(row_factory=dict_row) as cur:
-        return cur.execute("SELECT * FROM reports ORDER BY id DESC LIMIT 100").fetchall()
+        return cur.execute("SELECT * FROM reports WHERE thread_id IN (SELECT thread_id FROM reports GROUP BY thread_id ORDER BY max(id) DESC LIMIT 100) ORDER BY id DESC").fetchall()

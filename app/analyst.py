@@ -21,8 +21,10 @@ def local_report(data, question):
     focus = [key for key, words in keywords.items() if any(w in question.lower() for w in words)]
     units = {"dxy13": "%", "btc_vol": "% годовых", "us2": " п.п.", "baa": " п.п.",
              "maxvol": " σ", "gli": " σ"}
-    if question and not focus:
-        lines.append("Локальный режим показывает сводку по данным. Для свободного диалога подключите внешнюю модель.")
+    if question:
+        lines = []
+        if not focus:
+            return "В локальном режиме я могу показать значение конкретного индикатора. Спросите, например, про GLI или DXY."
     for item in data["signals"]:
         key = item["id"]
         if focus and key not in focus:
@@ -32,6 +34,8 @@ def local_report(data, question):
     if data["gli"] and ("gli" in focus or not focus):
         g = data["gli"][-1]
         lines.append(f"Последний GLI: {number(g['gli'])}. Фаза: {g.get('phase') or 'не определена'}.")
+    if question:
+        return "\n\n".join(lines)
     for row in data["analogs"]:
         if row["count"]:
             lines.append(f"{row['weeks']} нед. • похожих периодов: {row['count']}. "
@@ -60,20 +64,33 @@ def enabled():
     return provider() != "local"
 
 
-def generate(data, question):
+def generate(data, question, history=()):
     selected = provider()
     if selected == "local":
         return local_report(data, question), "local"
     context = {k: data[k] for k in ("summary", "signals", "analogs", "effectiveness")}
     context["gli"] = data["gli"][-3:]
+    context["factor_analogs"] = data.get("factor_analogs", [])
+    instructions = (
+        "Ты аналитик MacroBTC. Отвечай на русском прямо на последний вопрос, учитывая предыдущие реплики. "
+        "Начинай с конкретного ответа. Не добавляй сводку рынка, котировку, дату и предупреждения по шаблону. "
+        "Обзор давай только по явной просьбе. Если просят уточнить или упростить, объясняй предыдущую мысль. "
+        "При неоднозначности задай короткий уточняющий вопрос. Обычно достаточно 2–5 предложений. "
+        "Не выдумывай данные и не давай торговых рекомендаций. Балл не равен вероятности роста. "
+        "Срез недельный. analogs отобраны по баллу ±10, factor_analogs по DXY, GLI и ставке США. "
+        "Используй цифры только когда они нужны. Данные для справки: " + json.dumps(context, ensure_ascii=False))
+    messages = []
+    for row in history[-12:]:
+        messages.append({"role":"user", "content":row["question"] or "Составь обзор рынка"})
+        messages.append({"role":"assistant", "content":row["answer"][:4000]})
+    messages.append({"role":"user", "content":question or "Составь краткий обзор рынка с датой, факторами и рисками."})
     try:
         if selected == "openrouter":
             response = httpx.post("https://openrouter.ai/api/v1/chat/completions",
                 headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY', '').strip()}"}, timeout=90,
                 json={"model": os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip(),
                       "provider": {"max_price": {"prompt": 0, "completion": 0}},
-                      "messages": [{"role": "system", "content": "Объясни на русском данные MacroBTC. Укажи дату, риски и ограничения. Опирайся только на переданные числа. Не давай торговых рекомендаций. Индекс не является вероятностью. Пиши простым текстом до 200 слов."},
-                                   {"role": "user", "content": json.dumps({"snapshot": context, "question": question or "Составь обзор рынка"}, ensure_ascii=False)}],
+                      "messages": [{"role":"system", "content":instructions}, *messages],
                       "max_tokens": 1400})
             response.raise_for_status()
             text = response.json()["choices"][0]["message"]["content"]
@@ -84,11 +101,7 @@ def generate(data, question):
         response = httpx.post("https://api.openai.com/v1/responses",
             headers={"Authorization": f"Bearer {key}"}, timeout=25,
             json={"model": os.getenv("OPENAI_MODEL") or "gpt-4.1-mini", "store": False,
-                  "instructions": "Объясни на русском данные MacroBTC. Укажи дату, риски и ограничения. "
-                  "Опирайся только на переданные числа. Не давай торговых рекомендаций. "
-                  "Индекс не является вероятностью. Пиши простым текстом до 200 слов.",
-                  "input": json.dumps({"snapshot": context, "question": question or "Составь обзор рынка"},
-                                      ensure_ascii=False), "max_output_tokens": 900})
+                  "instructions": instructions, "input": messages, "max_output_tokens": 900})
         response.raise_for_status()
         payload = response.json()
         for item in payload["output"]:
