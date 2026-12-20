@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analyst, database, price, sources
+from . import analyst, database, markets, price, sources
 from .analytics import analyze
 
 STATIC = Path(__file__).parent / "static"
@@ -65,11 +65,24 @@ def rebuild_gli():
         app.state.sources = {**app.state.sources, "gli": "error: пересчет не завершен"}
 
 
-def make_report(question, local_only=False, thread_id=None):
+def make_report(question, local_only=False, thread_id=None, symbol=None):
     history = database.conversation(thread_id) if thread_id else []
     if thread_id and not history:
         raise HTTPException(404, "Диалог не найден. Начните новый чат.")
     data = app.state.overview
+    if question and not local_only:
+        selected = symbol or "BTC"
+        if selected not in markets.ASSETS:
+            raise HTTPException(422, "Неизвестная монета")
+        asset = markets.current(selected)
+        if selected == "BTC":
+            tick = price.current()
+            if tick["live"]:
+                asset.update(tick, source="Coinbase", change24h_source="CoinGecko")
+        data = {**data, "asset": asset}
+        # Сохраняем выбранную монету вместе с вопросом для последующих уточнений.
+        if selected != "BTC":
+            question = f"[{selected}] {question}"
     if local_only:
         answer, mode = analyst.local_report(data, question), "local"
     else:
@@ -134,6 +147,19 @@ def ticker():
     return price.current()
 
 
+@app.get("/api/markets")
+def market_quotes():
+    return markets.quotes()
+
+
+@app.get("/api/markets/{symbol}")
+def market_history(symbol: str):
+    symbol = symbol.upper()
+    if symbol not in markets.KRAKEN_PAIRS:
+        raise HTTPException(404, "История для этой монеты недоступна")
+    return markets.history(symbol)
+
+
 @app.post("/api/refresh", status_code=202)
 def refresh(tasks: BackgroundTasks):
     if not refresh_lock.acquire(blocking=False):
@@ -143,13 +169,14 @@ def refresh(tasks: BackgroundTasks):
 
 
 class ReportRequest(BaseModel):
+    symbol: str | None = Field(None, max_length=8)
     thread_id: UUID | None = None
     question: str = Field("", max_length=1200)
 
 
 @app.post("/api/reports")
 def report(payload: ReportRequest):
-    return make_report(payload.question.strip(), thread_id=payload.thread_id)
+    return make_report(payload.question.strip(), thread_id=payload.thread_id, symbol=payload.symbol)
 
 
 @app.get("/api/reports")

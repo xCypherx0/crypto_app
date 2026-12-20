@@ -22,6 +22,13 @@ def local_report(data, question):
     units = {"dxy13": "%", "btc_vol": "% годовых", "us2": " п.п.", "baa": " п.п.",
              "maxvol": " σ", "gli": " σ"}
     if question:
+        asset = data.get("asset")
+        if asset and not focus and (asset["symbol"] != "BTC" or any(w in question.lower() for w in ("цен", "курс", "сутки", "24 ч"))):
+            if asset["price"] is None:
+                return f"Нет котировки {asset['symbol']}. Попробуйте позже."
+            note = "Котировка" if asset["live"] else "Сохранённая котировка"
+            return (f"{note} {asset['symbol']} на {asset['at'][:16].replace('T', ' ')} UTC — "
+                    f"{asset['price']} USD. Изменение за сутки — {number(asset['change24h'], '%')}.")
         lines = []
         if not focus:
             return "В локальном режиме я могу показать значение конкретного индикатора. Спросите, например, про GLI или DXY."
@@ -70,6 +77,8 @@ def generate(data, question, history=()):
         return local_report(data, question), "local"
     context = {k: data[k] for k in ("summary", "signals", "analogs", "effectiveness")}
     context["gli"] = data["gli"][-3:]
+    if "asset" in data:
+        context["asset"] = data["asset"]
     context["factor_analogs"] = data.get("factor_analogs", [])
     instructions = (
         "Ты аналитик MacroBTC. Отвечай на русском прямо на последний вопрос, учитывая предыдущие реплики. "
@@ -77,6 +86,9 @@ def generate(data, question, history=()):
         "Обзор давай только по явной просьбе. Если просят уточнить или упростить, объясняй предыдущую мысль. "
         "При неоднозначности задай короткий уточняющий вопрос. Обычно достаточно 2–5 предложений. "
         "Не выдумывай данные и не давай торговых рекомендаций. Балл не равен вероятности роста. "
+        "В asset указана выбранная монета, котировка в USD на момент at и процентное изменение за сутки change24h. "
+        "Если live=false, уточни дату котировки. Если данных нет, не угадывай. Если монета не названа, учитывай выбор. "
+        "Оценка, риск, сигналы и история аналогов рассчитаны только для BTC. Не переноси выводы на другие монеты. "
         "Срез недельный. analogs отобраны по баллу ±10, factor_analogs по DXY, GLI и ставке США. "
         "Используй цифры только когда они нужны. Данные для справки: " + json.dumps(context, ensure_ascii=False))
     messages = []
