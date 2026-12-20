@@ -11,6 +11,11 @@ def verify(page, width):
         page.wait_for_selector("#"+section)
         assert page.evaluate("document.documentElement.scrollWidth") <= width
         if section == "overview":
+            assert page.locator(".coin").count() == 8
+            page.click(".how")
+            page.wait_for_selector("#guide")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#guide", state="hidden")
             page.click('[data-mode="overlay"]')
             page.click('#overview [data-range="all"]')
             page.click('[data-mode="btc"]')
@@ -104,6 +109,18 @@ def verify_assistant(page, width):
     assert page.locator(".message.assistant").count() == 2
     page.click(".assistant-launcher")
     assert page.is_visible("#question:focus")
+    page.click('[data-page="overview"]')
+    page.select_option("#asset-select", "ETH")
+    assert page.inner_text("#asset-name") == "Ethereum"
+    page.click(".assistant-launcher")
+    page.click("#new-chat")
+    page.click(".assistant-prompt")
+    assert "ETH" in page.input_value("#question")
+    page.press("#question", "Enter")
+    page.wait_for_selector(".pending")
+    answer()
+    assert requests[-1]["symbol"] == "ETH" and "thread_id" not in requests[-1]
+    page.click(".assistant-close")
     page.unroute("**/api/reports", intercept)
     print(width, "assistant OK")
 

@@ -57,7 +57,11 @@
 
   function updatePrompt() {
     const section = window.location.hash.slice(1);
-    const [label, suggestion] = Object.hasOwn(prompts, section) ? prompts[section] : prompts.overview;
+    const coin = markets.symbol;
+    const [label, suggestion] = (section==='' || section==='overview') && coin!=='BTC'
+      ? [`Как изменилась цена ${coin}?`, `Как изменилась цена ${coin} за последние сутки?`]
+      : Object.hasOwn(prompts, section) ? prompts[section] : prompts.overview;
+    panel.querySelector('#assistant-title').textContent='Аналитик · '+coin;
     prompt.textContent = label;
     prompt.dataset.question = suggestion;
     prompt.setAttribute('aria-label', `Подставить вопрос: ${suggestion}`);
@@ -142,6 +146,7 @@
     question.focus({preventScroll: true});
   });
 
+  document.addEventListener('assetchange',updatePrompt);
   window.addEventListener('hashchange', () => {
     if (isAnalyst() && !panel.hidden) {
       const moveFocus = expandRequested || panel.contains(document.activeElement);

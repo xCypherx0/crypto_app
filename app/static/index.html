@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="theme-color" content="#fafaf8">
-    <title>MacroBTC — макроэкономика и Bitcoin</title>
+    <meta name="theme-color" content="#f5f6fa">
+    <title>MacroBTC — криптовалюты и макроэкономика</title>
     <link rel="stylesheet" href="/static/styles.css">
     <link rel="stylesheet" href="/static/assistant.css">
   </head>
@@ -18,16 +18,16 @@
         </a>
         <nav id="nav" aria-label="Разделы терминала">
           <a href="#overview" data-page="overview" class="active" title="Обзор">
-            <span class="nav-text">Обзор</span>
+            <span class="nav-text">Рынок</span>
           </a>
           <a href="#liquidity" data-page="liquidity" title="Ликвидность GLI">
-            <span class="nav-text">Ликвидность<span class="nav-detail"> GLI</span></span>
+            <span class="nav-text">Ликвидность</span>
           </a>
           <a href="#signals" data-page="signals" title="Сигналы">
-            <span class="nav-text">Сигналы</span>
+            <span class="nav-text">Сигналы<span class="nav-detail"> BTC</span></span>
           </a>
           <a href="#analogs" data-page="analogs" title="Исторические аналоги">
-            <span class="nav-text">Аналоги</span>
+            <span class="nav-text">История<span class="nav-detail"> BTC</span></span>
           </a>
           <a href="#analyst" data-page="analyst" title="Аналитик">
             <span class="nav-text">Аналитик</span>
@@ -40,6 +40,7 @@
             <span id="price-status" class="price-status">Ожидание</span>
             <span id="price-at" class="price-at">—</span>
           </div>
+          <button class="how" type="button" data-guide aria-label="Как пользоваться платформой"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 .7-1 1.7M12 17v.1"/></svg><span>Как читать</span></button>
           <button id="refresh" class="button ghost" type="button" aria-label="Обновить данные" title="Обновить данные">
             <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 1 0 .1 4.3"/></svg>
             <span id="refresh-label">Обновить</span>
@@ -52,21 +53,27 @@
       <section class="page" id="overview">
         <div class="desk">
           <article class="primary">
-            <div class="instrument">
-              <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#f5891e"/><g transform="rotate(14 20 20)" fill="white"><path fill-rule="evenodd" d="M12 10h5V6h2v4h2V6h2v4c8 0 9 8 4 10 6 2 4 10-4 10v4h-2v-4h-2v4h-2v-4h-6l1-3h2V13h-2zm7 3v5c8 .6 8-5 0-5zm0 8v6c9 .6 9-6 0-6z"/></g></svg>
-              <h1>Bitcoin</h1><span>BTC / USD</span>
+            <div class="price-header">
+              <h1 class="instrument">
+                <img id="asset-icon" alt="" width="36" height="36" src="/static/assets/btc.svg">
+                <span id="asset-name">Bitcoin</span>
+                <span id="asset-pair">BTC / USD</span>
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <select id="asset-select" aria-label="Выбрать криптовалюту"></select>
+              </h1>
+              <span id="quote-time"></span>
             </div>
             <div id="btc-summary" class="btc-summary">—</div>
             <div class="chart-controls">
               <div class="range" id="overview-mode" role="group" aria-label="Ряды данных">
                 <button type="button" data-mode="btc" class="active">Цена</button>
-                <button type="button" data-mode="overlay">Сравнить с GLI</button>
+                <button type="button" data-mode="overlay">Сравнить с ликвидностью</button>
               </div>
               <div class="range" data-chart="overview" role="group" aria-label="Период графика">
-                <button type="button" data-range="30">1М</button>
-                <button type="button" data-range="90">3М</button>
-                <button type="button" data-range="180">6М</button><button type="button" data-range="365" class="active">1Г</button>
-                <button type="button" data-range="all">Все</button>
+                <button type="button" data-range="30">1 мес.</button>
+                <button type="button" data-range="90">3 мес.</button>
+                <button type="button" data-range="180">6 мес.</button><button type="button" data-range="365" class="active">Год</button>
+                <button type="button" data-range="all">Всё</button>
               </div>
             </div>
             <div id="overview-legend" class="chart-legend" hidden></div>
@@ -75,18 +82,31 @@
               <div class="tooltip hidden"></div>
               <div class="chart-empty hidden">Недостаточно данных для графика</div>
             </div>
+            <div id="price-note" hidden></div>
             <div id="period-returns" class="returns"></div>
           </article>
-          <aside class="market">
-            <h2>Макрофон</h2>
-            <div id="macro-snapshot"></div>
-            <div class="market-title"><h3>Индикаторы</h3><span>13 недель</span></div>
-            <div id="market-rows"></div>
-            <a class="more" href="#signals">Все сигналы <span>↗</span></a>
+          <aside class="watchlist">
+            <h2>Криптовалюты</h2>
+            <p>Выберите монету для просмотра графика</p>
+            <div class="watch-head"><span>Монета</span><span>Цена</span><span>За 24 ч</span></div>
+            <div id="coins"></div>
+            <small id="coins-note"></small>
           </aside>
         </div>
+        <section class="macro">
+          <div class="market">
+            <h2>Условия для Bitcoin</h2>
+            <div id="macro-snapshot"></div>
+            <p id="score-text"></p>
+            <a class="more" href="#signals">Как складывается оценка →</a>
+          </div>
+          <div class="indicators">
+            <div class="market-title"><h3>Что влияет на рынок</h3><span>За 13 недель</span></div>
+            <div id="market-rows"></div>
+          </div>
+        </section>
         <section class="recent">
-          <div class="section-title"><h2>Похожие периоды</h2><a class="more" href="#analogs">Сравнить условия ↗</a></div>
+          <div class="section-title"><h2>Как вёл себя Bitcoin в похожих условиях</h2><a class="more" href="#analogs">Посмотреть историю →</a></div>
           <div id="analog-preview"></div>
         </section>
       </section>
@@ -94,7 +114,7 @@
         <div class="page-head">
           <div>
             <h1>Глобальная ликвидность</h1>
-            <p>Сравните динамику индекса GLI с ценой Bitcoin.</p>
+            <p>Индекс GLI показывает, насколько доступны деньги в мировой финансовой системе. Сравните его с ценой Bitcoin.</p>
           </div>
           <div class="asof"><span>Проверка данных</span><strong class="updated">—</strong></div>
         </div>
@@ -103,17 +123,17 @@
           <div class="card-head">
             <div>
               <h2>Ликвидность и цена</h2>
-              <p>GLI на дату доступности. Цена BTC за ближайшую предшествующую неделю.</p>
+              <p>Бирюзовая линия показывает индекс по левой шкале, оранжевая — цену Bitcoin по правой.</p>
             </div>
             <div class="range" data-chart="liquidity" role="group" aria-label="Период графика">
-              <button type="button" data-range="90">3М</button>
-              <button type="button" data-range="180">6М</button>
-              <button type="button" data-range="365" class="active">1Г</button>
-              <button type="button" data-range="all">Все</button>
+              <button type="button" data-range="90">3 мес.</button>
+              <button type="button" data-range="180">6 мес.</button>
+              <button type="button" data-range="365" class="active">Год</button>
+              <button type="button" data-range="all">Всё</button>
             </div>
           </div>
           <div class="shift-control">
-            <div><span class="kicker">Сдвиг GLI вперед</span><p>Сравните ликвидность с последующей динамикой BTC.</p></div>
+            <div><span class="kicker">Сдвиг индекса</span><p>Выберите 4 недели, чтобы сопоставить индекс с ценой Bitcoin месяц спустя.</p></div>
             <div class="range" id="shift" role="group" aria-label="Сдвиг индекса ликвидности">
               <button type="button" data-weeks="0" class="active">0 нед.</button>
               <button type="button" data-weeks="4">4 нед.</button>
@@ -137,12 +157,13 @@
       <section class="page hidden" id="signals">
         <div class="page-head">
           <div>
-            <h1>Сигналы рынка</h1>
-            <p>Значения индикаторов, их оценки и историческая результативность.</p>
+            <h1>Сигналы для Bitcoin</h1>
+            <p>Общий балл — среднее по доступным факторам. Колебания цены BTC определяют риск отдельно.</p>
           </div>
           <div class="asof"><span>Проверка данных</span><strong class="updated">—</strong></div>
         </div>
         <div class="card table-card">
+          <p class="insight" id="signals-text"></p>
           <div id="signals-table"></div>
         </div>
         <div class="section-title">
@@ -154,22 +175,23 @@
       <section class="page hidden" id="analogs">
         <div class="page-head">
           <div>
-            <h1>Исторические аналоги</h1>
-            <p>Динамика BTC после недель с похожими макроэкономическими условиями.</p>
+            <h1>Bitcoin в похожих условиях</h1>
+            <p>Что происходило с ценой Bitcoin через 4, 13 и 26 недель после похожих ситуаций на рынке.</p>
           </div>
           <div class="asof"><span>Проверка данных</span><strong class="updated">—</strong></div>
         </div>
         <div class="card table-card">
           <div class="card-head">
             <div>
-              <h2>Похожие периоды</h2>
-              <p id="analogs-description">Оценка отличается не более чем на 10 пунктов. Окна не пересекаются. При совпадении балла факторы могут различаться.</p>
+              <h2>Как искать совпадения</h2>
+              <p id="analogs-description">Берём недели, когда общая оценка отличалась от сегодняшней максимум на 10 баллов. Периоды одной длины не пересекаются.</p>
             </div>
             <div class="range analog-switch" id="analogs-mode" role="group" aria-label="Метод поиска аналогов">
               <button type="button" class="active" data-mode="score">По оценке</button>
               <button type="button" data-mode="factors">По факторам</button>
             </div>
           </div>
+          <p class="insight" id="analogs-text"></p>
           <div id="analogs-table"></div>
         </div>
       </section>
@@ -177,6 +199,7 @@
         <div class="page-head">
           <div>
             <h1>Аналитик</h1>
+              <p id="chat-scope">Задайте вопрос о цене или попросите объяснить показатель.</p>
           </div>
           <div id="ai-badge" class="mode-badge">Определяем режим</div>
         </div>
@@ -186,7 +209,7 @@
               <h2>MacroBTC</h2>
               <div class="chat-actions">
                 <button id="new-chat" class="button secondary" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новый диалог</button>
-                <button id="generate" class="button" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a9.5 9.5 0 0 0 8 8 9.5 9.5 0 0 0-8 8 9.5 9.5 0 0 0-8-8 9.5 9.5 0 0 0 8-8Z"/></svg><span>Создать обзор</span></button>
+                <button id="generate" class="button" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a9.5 9.5 0 0 0 8 8 9.5 9.5 0 0 0-8 8 9.5 9.5 0 0 0-8-8 9.5 9.5 0 0 0 8-8Z"/></svg><span>Обзор BTC</span></button>
               </div>
             </div>
             <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Диалог с аналитиком">
@@ -217,6 +240,22 @@
         <div id="source-alert" popover></div>
       </div>
     </footer>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog"><button class="button" aria-label="Закрыть подсказку">×</button></form>
+      <h2 id="guide-title">Как читать MacroBTC</h2>
+      <h3>С чего начать</h3>
+      <p>Выберите монету по названию над графиком или в списке. Цены указаны в долларах США. Справа от цены видно, на сколько процентов она изменилась за выбранный период.</p>
+      <h3>Что сравнивают линии</h3>
+      <p>В режиме сравнения слева показан индекс ликвидности GLI, справа — цена монеты. Даты совпадают, шкалы разные. Наведите курсор или коснитесь графика, чтобы увидеть значения.</p>
+      <h3>Что означает оценка Bitcoin</h3>
+      <p>Это средний балл доступных факторов. Шесть показателей дают 0 или 100 баллов. Тренд BTC может давать и промежуточные значения. Балл не показывает вероятность роста. Риск отдельно учитывает колебания цены BTC.</p>
+      <h3>Как читать историю</h3>
+      <p>Медиана делит результаты пополам. Доля роста показывает, как часто цена оказывалась выше начальной. Худшая просадка — самое сильное снижение в выборке. Прошлые результаты не гарантируют будущих.</p>
+      <h3>Откуда данные</h3>
+      <p>Текущая цена Bitcoin идёт с Coinbase. Суточные изменения и котировки остальных монет поступают с CoinGecko, их дневная история — с Kraken. Макроэкономические показатели обновляются реже. Возле каждого указана дата.</p>
+      <p>Кнопка чата внизу открывает помощника на любой странице. Он видит выбранную монету. Расчёты сигналов и похожих периодов относятся только к Bitcoin.</p>
+    </dialog>
+    <script src="/static/markets.js"></script>
     <script src="/static/app.js"></script>
     <script src="/static/assistant.js"></script>
   </body>
