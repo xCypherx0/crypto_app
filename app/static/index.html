@@ -1,346 +1,263 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a1014">
-<title>MacroBTC — макро терминал</title>
-<link rel="stylesheet" href="/static/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101318">
+  <title>MacroBTC — макроэкономика и Bitcoin</title>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<div class="shell">
-<aside class="sidebar">
-<a href="#overview" class="brand">
-<span class="brand-mark">
-<svg viewBox="0 0 36 36" fill="none">
-<path d="M5 25V11l13-7 13 7v14l-13 7-13-7Z" stroke="currentColor"/>
-<path d="m10 22 5-6 4 3 7-8M22 11h4v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-</span>
-<span>MACRO<span class="brand-accent">BTC</span>
-<small>RESEARCH TERMINAL</small>
-</span>
-</a>
-<div class="nav-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-<nav id="nav">
-<a href="#overview" data-page="overview">
-<span class="nav-icon">◫</span>Обзор</a>
-<a href="#liquidity" data-page="liquidity">
-<span class="nav-icon">◈</span>Ликвидность GLI</a>
-<a href="#signals" data-page="signals">
-<span class="nav-icon">⌁</span>Сигналы</a>
-<a href="#analogs" data-page="analogs">
-<span class="nav-icon">▥</span>Аналоги</a>
-<a href="#analyst" data-page="analyst">
-<span class="nav-icon">✧</span>AI-аналитик</a>
-</nav>
-<div class="sidebar-bottom">
-<div class="side-status">
-<span class="status-dot">
-</span>
-<span>
-<b id="side-mode">Проверяем данные</b>
-<small id="side-updated">Подключение к серверу</small>
-</span>
-</div>
-<div class="side-note">ДАННЫЕ ДЛЯ ИССЛЕДОВАНИЙ<br>
-<span>Не является инвестрекомендацией</span>
-</div>
-</div>
-</aside>
-<main>
-<header class="topbar">
-<div class="crumb">MACROBTC <span>/</span> <b id="crumb">ОБЗОР</b>
-</div>
-<div class="top-actions">
-<span class="market-label">
-<i>
-</i> BTC / USD</span>
-<strong id="top-price">—</strong>
-<span id="price-status" class="price-status">ОЖИДАНИЕ</span>
-<span id="price-at" class="price-at">—</span>
-<button id="refresh" class="button ghost">
-<span>↻</span> Обновить данные</button>
-</div>
-</header>
-<div class="content">
-<section class="page" id="overview">
-<div class="page-head">
-<div>
-<div class="eyebrow">
-<span>
-</span> MACRO INTELLIGENCE <em> / 01</em>
-</div>
-<h1>Рынок в контексте<span>.</span>
-</h1>
-<p>Ликвидность, сигналы и исторические аналогии для Bitcoin.</p>
-</div>
-<div class="asof">
-<span>ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ</span>
-<strong class="updated">—</strong>
-</div>
-</div>
-<div id="source-alert" class="notice hidden"></div>
-<div id="notice" class="notice hidden">
-</div>
-<div class="metrics" id="metrics">
-</div>
-<div class="overview-grid">
-<article class="card chart-card">
-<div class="card-head">
-<div>
-<div class="kicker">ИСТОРИЯ РЫНКА</div>
-<h2 id="overview-chart-title">Динамика Bitcoin</h2>
-<p id="overview-chart-subtitle">Дневная цена BTC / USD</p>
-<div id="btc-summary" class="btc-summary">
-</div>
-</div>
-<div class="chart-controls">
-<div class="range" id="overview-mode">
-<button data-mode="btc" class="active">BTC</button>
-<button data-mode="overlay">GLI + BTC</button>
-</div>
-<div class="range" data-chart="overview">
-<button data-range="30">1М</button>
-<button data-range="90">3М</button>
-<button data-range="365" class="active">1Г</button>
-<button data-range="all">ВСЕ</button>
-</div>
-</div>
-</div>
-<div class="chart-legend" id="overview-legend">
-<span>
-<i class="mint">
-</i> BTC / USD</span>
-<span class="chart-hint">Наведите на график для деталей</span>
-</div>
-<div class="chart-wrap">
-<canvas id="overview-chart">
-</canvas>
-<div class="tooltip hidden">
-</div>
-<div class="chart-empty hidden">Недостаточно данных для графика</div>
-</div>
-</article>
-<article class="card pulse">
-<div class="card-head">
-<div>
-<div class="kicker">КАРТИНА РЫНКА</div>
-<h2>Срез сигналов</h2>
-</div>
-<span class="tiny-chip">8 ИНДИКАТОРОВ</span>
-</div>
-<div id="pulse-list" class="pulse-list">
-</div>
-<a href="#signals" class="text-link">Все сигналы <span>↗</span>
-</a>
-</article>
-</div>
-<div class="bottom-row">
-<div>
-<span class="dot mint-bg">
-</span> <span id="update-mode">АВТООБНОВЛЕНИЕ РАЗ В ЧАС</span></div>
-<div>ИССЛЕДУЙТЕ РЫНОК В КОНТЕКСТЕ <span>↗</span>
-</div>
-</div>
-</section>
-<section class="page hidden" id="liquidity">
-<div class="page-head">
-<div>
-<div class="eyebrow">
-<span>
-</span> LIQUIDITY MONITOR <em> / 02</em>
-</div>
-<h1>Глобальная ликвидность<span>.</span>
-</h1>
-<p>Динамика индекса и его составляющих в сопоставлении с Bitcoin.</p>
-</div>
-<div class="asof">
-<span>ОБНОВЛЕНО</span>
-<strong class="updated">—</strong>
-</div>
-</div>
-<div class="metrics" id="liquidity-metrics">
-</div>
-<article class="card chart-card wide-chart">
-<div class="card-head">
-<div>
-<div class="kicker">GLI × BTC</div>
-<h2>Ликвидность и цена</h2>
-<p>GLI на дату доступности; BTC на ближайшую предшествующую неделю</p>
-</div>
-<div class="range" data-chart="liquidity">
-<button data-range="90">3М</button>
-<button data-range="180">6М</button>
-<button data-range="365" class="active">1Г</button>
-<button data-range="all">ВСЕ</button>
-</div>
-</div>
-<div class="shift-control">
-<div>
-<span class="kicker">СДВИГ GLI ВПЕРЕД</span>
-<p>Сравните ликвидность с последующей динамикой BTC</p>
-</div>
-<div class="range" id="shift">
-<button data-weeks="0" class="active">0 НЕД.</button>
-<button data-weeks="4">4 НЕД.</button>
-<button data-weeks="13">13 НЕД.</button>
-<button data-weeks="26">26 НЕД.</button>
-</div>
-</div>
-<div class="correlation" id="correlation">
-</div>
-<div class="chart-legend">
-<span>
-<i class="mint">
-</i> GLI</span>
-<span>
-<i class="amber">
-</i> BTC / USD</span>
-<span class="chart-hint">Наведите на график для деталей</span>
-</div>
-<div class="chart-wrap">
-<canvas id="liquidity-chart">
-</canvas>
-<div class="tooltip hidden">
-</div>
-<div class="chart-empty hidden">Недостаточно данных для графика</div>
-</div>
-</article>
-<div class="section-title">
-<div>
-<div class="kicker">ИЗ ЧЕГО СОСТОИТ ИНДЕКС</div>
-<h2>Компоненты ликвидности</h2>
-</div>
-</div>
-<div class="component-grid" id="components">
-</div>
-</section>
-<section class="page hidden" id="signals">
-<div class="page-head">
-<div>
-<div class="eyebrow">
-<span>
-</span> SIGNAL MONITOR <em> / 03</em>
-</div>
-<h1>Сигналы рынка<span>.</span>
-</h1>
-<p>Индикаторы и их историческая результативность.</p>
-</div>
-<div class="asof">
-<span>ОБНОВЛЕНО</span>
-<strong class="updated">—</strong>
-</div>
-</div>
-<div class="card table-card">
-<div class="card-head">
-<div>
-<div class="kicker">МОНИТОРИНГ</div>
-<h2>Индикаторы</h2>
-<p>Текущее значение и состояние каждого сигнала</p>
-</div>
-<span class="tiny-chip">MARKET SIGNALS</span>
-</div>
-<div id="signals-table">
-</div>
-</div>
-<div class="section-title">
-<div>
-<div class="kicker">ИСТОРИЧЕСКАЯ ПРОВЕРКА</div>
-<h2>Результативность сигналов</h2>
-<p>Прошлые наблюдения не гарантируют будущий результат.</p>
-</div>
-</div>
-<div id="effectiveness" class="component-grid">
-</div>
-</section>
-<section class="page hidden" id="analogs">
-<div class="page-head">
-<div>
-<div class="eyebrow">
-<span>
-</span> HISTORICAL CONTEXT <em> / 04</em>
-</div>
-<h1>Исторические аналоги<span>.</span>
-</h1>
-<p>Периоды со схожей макрооценкой и последующая динамика Bitcoin.</p>
-</div>
-<div class="asof">
-<span>ОБНОВЛЕНО</span>
-<strong class="updated">—</strong>
-</div>
-</div>
-<div class="card table-card">
-<div class="card-head">
-<div>
-<div class="kicker">ПОИСК СХОДНЫХ ПЕРИОДОВ</div>
-<h2>Что было дальше</h2>
-<p id="analogs-description">Оценка отличается не более чем на ±10 пунктов. Окна не пересекаются; при совпадении балла факторы могут различаться.</p>
-<div class="range analog-switch" id="analogs-mode">
-<button class="active" data-mode="score">По оценке</button>
-<button data-mode="factors">По факторам</button>
-</div>
-</div>
-<span class="tiny-chip">ИСТОРИЯ ≠ ПРОГНОЗ</span>
-</div>
-<div id="analogs-table">
-</div>
-</div>
-</section>
-<section class="page hidden" id="analyst">
-<div class="page-head">
-<div>
-<div class="eyebrow">
-<span>
-</span> RESEARCH ASSISTANT <em> / 05</em>
-</div>
-<h1>AI-аналитик<span>.</span>
-</h1>
-<p>Задайте вопрос о данных или создайте обзор текущей ситуации.</p>
-</div>
-<div id="ai-badge" class="mode-badge">ОПРЕДЕЛЯЕМ РЕЖИМ</div>
-</div>
-<div class="analyst-grid">
-<article class="card chat-card">
-<div class="card-head">
-<div>
-<div class="kicker">ИССЛЕДОВАНИЕ</div>
-<h2>Диалог с аналитиком</h2>
-</div>
-<button id="generate" class="button secondary">✧ <span>Создать обзор</span>
-</button>
-</div>
-<div class="chat" id="chat">
-<div class="chat-welcome">
-<div class="welcome-icon">✧</div>
-<h3>Начните с вопроса</h3>
-<p>Например: что сейчас происходит с ликвидностью и какие сигналы выделяются?</p>
-</div>
-</div>
-<form id="chat-form" class="chat-form">
-<input id="question" placeholder="Задайте вопрос о рынке..." autocomplete="off">
-<button type="submit" aria-label="Отправить">↑</button>
-</form>
-<div class="disclaimer">Ответ формируется на основе доступных данных и не является инвестиционной рекомендацией.</div>
-</article>
-<article class="card history-card">
-<div class="card-head">
-<div>
-<div class="kicker">ВАШИ ИССЛЕДОВАНИЯ</div>
-<h2>История</h2>
-</div>
-<span class="history-count" id="history-count">0</span>
-</div>
-<div id="history" class="history">
-</div>
-</article>
-</div>
-</section>
-</div>
-</main>
-</div>
-<script src="/static/app.js">
-</script>
+  <div class="shell">
+    <aside class="sidebar">
+      <a href="#overview" class="brand" aria-label="MacroBTC, обзор">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M8 28V12l12-6 12 6v16l-12 6-12-6Z" stroke="currentColor" stroke-opacity=".44" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="m12 24 6-7 4 4 6-7m-5 0h5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-word">Macro<span>BTC</span></span>
+      </a>
+
+      <nav id="nav" aria-label="Разделы терминала">
+        <a href="#overview" data-page="overview" class="active" title="Обзор">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/></svg>
+          <span class="nav-text">Обзор</span>
+        </a>
+        <a href="#liquidity" data-page="liquidity" title="Ликвидность GLI">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.7 8.5 4.7-8.5 4.7-8.5-4.7 8.5-4.7Zm-8.5 8.2 8.5 4.7 8.5-4.7m-17 3.6 8.5 4.7 8.5-4.7"/></svg>
+          <span class="nav-text">Ликвидность<span class="nav-detail"> GLI</span></span>
+        </a>
+        <a href="#signals" data-page="signals" title="Сигналы">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></svg>
+          <span class="nav-text">Сигналы</span>
+        </a>
+        <a href="#analogs" data-page="analogs" title="Исторические аналоги">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9a7.9 7.9 0 1 1-.2 5.3M4.5 4.8V9H9m3-1.3v4.6l3.2 1.8"/></svg>
+          <span class="nav-text">Аналоги</span>
+        </a>
+        <a href="#analyst" data-page="analyst" title="AI-аналитик">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5a8.6 8.6 0 0 0 7 7 8.6 8.6 0 0 0-7 7 8.6 8.6 0 0 0-7-7 8.6 8.6 0 0 0 7-7ZM5.2 14.5v5m-2.5-2.5h5"/></svg>
+          <span class="nav-text">AI-аналитик</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="side-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>
+            <b id="side-mode">Проверяем данные</b>
+            <small id="side-updated">Подключение к серверу</small>
+          </span>
+        </div>
+        <div class="side-note">Для исследовательских целей. Не является инвестиционной рекомендацией.</div>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="crumb"><span class="crumb-home">Терминал</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg><b id="crumb">Обзор</b></div>
+          <a class="brand mobile-brand" href="#overview" aria-label="MacroBTC, обзор">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none">
+                <path d="M8 28V12l12-6 12 6v16l-12 6-12-6Z" stroke="currentColor" stroke-opacity=".44" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="m12 24 6-7 4 4 6-7m-5 0h5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="brand-word">Macro<span>BTC</span></span>
+          </a>
+          <div class="top-actions">
+            <div class="market-ticker">
+              <span class="market-label"><i aria-hidden="true"></i>BTC<span class="ticker-pair"> / USD</span></span>
+              <strong id="top-price">—</strong>
+              <span id="price-status" class="price-status">Ожидание</span>
+              <span id="price-at" class="price-at">—</span>
+            </div>
+            <button id="refresh" class="button ghost" type="button" aria-label="Обновить данные" title="Обновить данные">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5m5 0a8 8 0 1 0 .1 4.3"/></svg>
+              <span id="refresh-label">Обновить</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="page" id="overview">
+          <div class="page-head">
+            <div>
+              <h1>Обзор рынка</h1>
+              <p>Bitcoin в контексте глобальной ликвидности и макросигналов.</p>
+            </div>
+            <div class="asof"><span>Данные обновлены</span><strong class="updated">—</strong></div>
+          </div>
+          <div id="source-alert" class="notice hidden"></div>
+          <div id="notice" class="notice hidden" role="status"></div>
+          <div class="metrics" id="metrics"></div>
+          <div class="overview-grid">
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2 id="overview-chart-title">Динамика Bitcoin</h2>
+                  <p id="overview-chart-subtitle">Дневная цена BTC / USD</p>
+                  <div id="btc-summary" class="btc-summary"></div>
+                </div>
+                <div class="chart-controls">
+                  <div class="range" id="overview-mode" role="group" aria-label="Ряды данных">
+                    <button type="button" data-mode="btc" class="active">BTC</button>
+                    <button type="button" data-mode="overlay">GLI + BTC</button>
+                  </div>
+                  <div class="range" data-chart="overview" role="group" aria-label="Период графика">
+                    <button type="button" data-range="30">1М</button>
+                    <button type="button" data-range="90">3М</button>
+                    <button type="button" data-range="365" class="active">1Г</button>
+                    <button type="button" data-range="all">Всё</button>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-legend" id="overview-legend"><span><i class="amber"></i> BTC / USD</span></div>
+              <div class="chart-wrap">
+                <canvas id="overview-chart" aria-label="График динамики Bitcoin"></canvas>
+                <div class="tooltip hidden"></div>
+                <div class="chart-empty hidden">Недостаточно данных для графика</div>
+              </div>
+            </article>
+            <article class="card pulse">
+              <div class="card-head"><h2>Срез сигналов</h2><svg class="ui-icon pulse-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 4.5 12 2.5-6H21"/></svg></div>
+              <div id="pulse-list" class="pulse-list"></div>
+              <a href="#signals" class="text-link">Все сигналы<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></a>
+            </article>
+          </div>
+          <div class="bottom-row"><span class="dot mint-bg" aria-hidden="true"></span><span id="update-mode">Автообновление раз в час</span></div>
+        </section>
+
+        <section class="page hidden" id="liquidity">
+          <div class="page-head">
+            <div>
+              <h1>Глобальная ликвидность</h1>
+              <p>Сравните динамику индекса GLI с ценой Bitcoin.</p>
+            </div>
+            <div class="asof"><span>Данные обновлены</span><strong class="updated">—</strong></div>
+          </div>
+          <div class="metrics" id="liquidity-metrics"></div>
+          <article class="card chart-card wide-chart">
+            <div class="card-head">
+              <div>
+                <h2>Ликвидность и цена</h2>
+                <p>GLI на дату доступности. Цена BTC за ближайшую предшествующую неделю.</p>
+              </div>
+              <div class="range" data-chart="liquidity" role="group" aria-label="Период графика">
+                <button type="button" data-range="90">3М</button>
+                <button type="button" data-range="180">6М</button>
+                <button type="button" data-range="365" class="active">1Г</button>
+                <button type="button" data-range="all">Всё</button>
+              </div>
+            </div>
+            <div class="shift-control">
+              <div><span class="kicker">Сдвиг GLI вперёд</span><p>Сравните ликвидность с последующей динамикой BTC.</p></div>
+              <div class="range" id="shift" role="group" aria-label="Сдвиг индекса ликвидности">
+                <button type="button" data-weeks="0" class="active">0 нед.</button>
+                <button type="button" data-weeks="4">4 нед.</button>
+                <button type="button" data-weeks="13">13 нед.</button>
+                <button type="button" data-weeks="26">26 нед.</button>
+              </div>
+            </div>
+            <div class="correlation" id="correlation"></div>
+            <div class="chart-legend">
+              <span><i class="mint"></i> GLI</span><span><i class="amber"></i> BTC / USD</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="liquidity-chart" aria-label="График глобальной ликвидности и цены Bitcoin"></canvas>
+              <div class="tooltip hidden"></div>
+              <div class="chart-empty hidden">Недостаточно данных для графика</div>
+            </div>
+          </article>
+          <div class="section-title"><h2>Компоненты ликвидности</h2></div>
+          <div class="component-grid" id="components"></div>
+        </section>
+
+        <section class="page hidden" id="signals">
+          <div class="page-head">
+            <div>
+              <h1>Сигналы рынка</h1>
+              <p>Значения индикаторов, их оценки и историческая результативность.</p>
+            </div>
+            <div class="asof"><span>Данные обновлены</span><strong class="updated">—</strong></div>
+          </div>
+          <div class="card table-card">
+            <div class="card-head"><h2>Индикаторы</h2></div>
+            <div id="signals-table"></div>
+          </div>
+          <div class="section-title">
+            <h2>Результативность сигналов</h2>
+            <p>Прошлые наблюдения не гарантируют будущий результат.</p>
+          </div>
+          <div id="effectiveness" class="component-grid"></div>
+        </section>
+
+        <section class="page hidden" id="analogs">
+          <div class="page-head">
+            <div>
+              <h1>Исторические аналоги</h1>
+              <p>Как менялась цена Bitcoin после периодов со схожей макрокартиной.</p>
+            </div>
+            <div class="asof"><span>Данные обновлены</span><strong class="updated">—</strong></div>
+          </div>
+          <div class="card table-card">
+            <div class="card-head">
+              <div>
+                <h2>Похожие периоды</h2>
+                <p id="analogs-description">Оценка отличается не более чем на ±10 пунктов. Окна не пересекаются. При совпадении балла факторы могут различаться.</p>
+              </div>
+              <div class="range analog-switch" id="analogs-mode" role="group" aria-label="Метод поиска аналогов">
+                <button type="button" class="active" data-mode="score">По оценке</button>
+                <button type="button" data-mode="factors">По факторам</button>
+              </div>
+            </div>
+            <div id="analogs-table"></div>
+          </div>
+        </section>
+
+        <section class="page hidden" id="analyst">
+          <div class="page-head">
+            <div>
+              <h1>AI-аналитик</h1>
+              <p>Задайте вопрос о данных терминала или создайте обзор рынка.</p>
+            </div>
+            <div id="ai-badge" class="mode-badge">Определяем режим</div>
+          </div>
+          <div class="analyst-grid">
+            <article class="card chat-card">
+              <div class="card-head">
+                <h2>Диалог</h2>
+                <div class="chat-actions">
+                  <button id="new-chat" class="button secondary" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Новый диалог</button>
+                  <button id="generate" class="button" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a9.5 9.5 0 0 0 8 8 9.5 9.5 0 0 0-8 8 9.5 9.5 0 0 0-8-8 9.5 9.5 0 0 0 8-8Z"/></svg><span>Создать обзор</span></button>
+                </div>
+              </div>
+              <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Диалог с аналитиком">
+                <div class="chat-welcome">
+                  <div class="welcome-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M13.5 3.5a8.6 8.6 0 0 0 7 7 8.6 8.6 0 0 0-7 7 8.6 8.6 0 0 0-7-7 8.6 8.6 0 0 0 7-7ZM5.2 14.5v5m-2.5-2.5h5"/></svg></div>
+                  <h3>Начните с вопроса</h3>
+                  <p>Например, что происходит с ликвидностью и какие сигналы выделяются?</p>
+                </div>
+              </div>
+              <form id="chat-form" class="chat-form">
+                <input id="question" aria-label="Вопрос аналитику" placeholder="Задайте вопрос о рынке…" autocomplete="off">
+                <button type="submit" aria-label="Отправить" title="Отправить"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+              </form>
+              <div class="disclaimer">Ответ формируется на основе доступных данных и не является инвестиционной рекомендацией.</div>
+            </article>
+            <article class="card history-card">
+              <div class="card-head"><h2>История диалогов</h2><span class="history-count" id="history-count" aria-label="Количество диалогов">0</span></div>
+              <div id="history" class="history"></div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
 </body>
 </html>
-

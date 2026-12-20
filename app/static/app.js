@@ -9,25 +9,50 @@
   const date = v => { if (!v) return '—'; const d = new Date(v); return isNaN(d) ? esc(v) : d.toLocaleDateString('ru-RU',{day:'2-digit',month:'short',year:'numeric'}); };
   const datetime = v => {if(!v)return '—'; const d=new Date(v); return isNaN(d)?esc(v):d.toLocaleString('ru-RU',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});};
   const val = v => v == null || v === '' ? '—' : typeof v === 'number' ? num(v) : esc(v);
-  const units = {dxy13:'лог-%', us2:'п.п.', baa:'п.п.', gli:'σ', cta:'баллы', nfci:'изменение индекса за 4 недели', maxvol:'σ', btc_vol:'% годовых'};
+  const units = {dxy13:'лог-%', us2:'п.п.', baa:'п.п.', gli:'σ', cta:'баллы', nfci:'за 4 нед.', maxvol:'σ', btc_vol:'% годовых'};
   const signalValue = x => x.value == null ? '—' : `${val(x.value)} ${units[x.id] || ''}`;
+  function tickDate(t,span) {
+    const dt = new Date(t);
+    const opts = span > 1100 ? {year:'numeric'} : span > 150 ? {month:'short',year:'2-digit'} : {day:'numeric',month:'short'};
+    return dt.toLocaleDateString('ru-RU',{...opts,timeZone:'UTC'}).replace(' г.','').replace('.','');
+  }
   const translate = v => ({bullish:'Позитивный',bearish:'Негативный',neutral:'Нейтральный',positive:'Позитивный',negative:'Негативный',high:'Высокий',low:'Низкий',medium:'Умеренный',risk_on:'Risk-on',risk_off:'Risk-off',unknown:'Нет данных'}[String(v||'').toLowerCase()] || val(v));
   async function api(url, opts) { const r=await fetch(url,opts); if(!r.ok){let msg='Ошибка сервера';try{const x=await r.json();msg=x.detail||x.error||msg}catch{} throw new Error(typeof msg==='string'?msg:'Ошибка сервера');} return r.json(); }
-  function showPage(){let name=location.hash.slice(1)||'overview'; if(!['overview','signals','liquidity','analogs','analyst'].includes(name)) name='overview'; $$('.page').forEach(e=>e.classList.toggle('hidden',e.id!==name)); $$('#nav a').forEach(e=>e.classList.toggle('active',e.dataset.page===name)); $('#crumb').textContent=({overview:'ОБЗОР',liquidity:'ЛИКВИДНОСТЬ GLI',signals:'СИГНАЛЫ',analogs:'АНАЛОГИ',analyst:'AI-АНАЛИТИК'})[name]; requestAnimationFrame(drawCharts); }
+  function showPage(){let name=location.hash.slice(1)||'overview'; if(!['overview','signals','liquidity','analogs','analyst'].includes(name)) name='overview'; $$('.page').forEach(e=>e.classList.toggle('hidden',e.id!==name)); $$('#nav a').forEach(e=>e.classList.toggle('active',e.dataset.page===name)); $('#crumb').textContent=({overview:'Обзор',liquidity:'Ликвидность GLI',signals:'Сигналы',analogs:'Аналоги',analyst:'AI-аналитик'})[name]; window.scrollTo(0,0);
+    requestAnimationFrame(()=>{
+      drawCharts();
+      if(name==='analyst') $('#chat').scrollTop=$('#chat').scrollHeight;
+    });
+  }
   window.addEventListener('hashchange',showPage); showPage();
   function metric(label,value,detail){return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-detail">${detail}</div></div>`;}
   function table(headers,rows){return `<div class="table-scroll"><table class="data-table"><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
   function render(){const d=state.data;
     if(!d)return;
     const s=d.summary||{}, signals=d.signals||[], gli=d.gli||[], latest=gli.at(-1)||{};
-    $('#metrics').innerHTML=metric('Bitcoin / USD',money(s.btc),`Недельный срез · ${date(s.as_of)}`)+metric('Макрооценка',num(s.score),'Шкала от 0 до 100')+metric('Режим рынка',translate(s.regime),'На основе доступных сигналов')+metric('Риск BTC',translate(s.risk),'На основе волатильности BTC');
+    $('#metrics').innerHTML=metric('Bitcoin / USD',money(s.btc),`Недельный срез · ${date(s.as_of)}`)+metric('Макрооценка',num(s.score),'Шкала от 0 до 100')+metric('Режим рынка',translate(s.regime),`Учтено факторов: ${s.available_signals} из 7`)+metric('Риск BTC',translate(s.risk),'На основе волатильности BTC');
+    const cards = $$('#metrics .metric');
+    const prices = (d.series||[]).slice(-20).map(p=>p.btc).filter(Number.isFinite);
+    if(prices.length>1){
+      const low=Math.min(...prices), spread=Math.max(...prices)-low || 1;
+      const pts=prices.map((v,i)=>[i*74/(prices.length-1)+1,25-(v-low)/spread*22].join(',')).join(' ');
+      cards[0].insertAdjacentHTML('beforeend', `<svg class="mini-chart" viewBox="0 0 76 28" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#f4bc64" stroke-width="1.7" stroke-linejoin="round"/></svg>`);
+    }
+    if(Number.isFinite(s.score)){
+      const color=s.score<40?'#fa927c':s.score<70?'#f4bc64':'#53e3b2';
+      cards[1].insertAdjacentHTML('beforeend', `<svg class="mini-chart" viewBox="0 0 76 28" aria-hidden="true">${Array.from({length:10},(_,i)=>`<rect x="${i*7.6}" y="6" rx="1.5" width="5" height="16" fill="${i<Math.round(s.score/10)?color:'#34434a'}"/>`).join('')}</svg>`);
+    }
     $('#liquidity-metrics').innerHTML=metric('Индекс GLI',num(latest.gli),'Последнее значение')+metric('Доступность GLI',date(latest.date),'Месяц закрыт за 20 дней до этой даты')+metric('Bitcoin / USD',money(s.btc),`Недельный срез · ${date(s.as_of)}`)+metric('Фаза GLI',val(latest.phase),'Последняя доступная фаза');
     $('#pulse-list').innerHTML=signals.length?signals.slice(0,5).map(x=>`<div class="pulse-item"><div><strong>${esc(x.name)}</strong><small>${signalValue(x)} · ${date(x.as_of)}</small></div><span class="pill ${x.status === 'Риск' ? 'risk' : 'neutral'}">${translate(x.status)}</span></div>`).join(''):'<div class="empty">Сигналы пока недоступны</div>';
-    const names={dg:'Компонент DG',cb:'Компонент CB',psl:'Компонент PSL',xb:'Компонент XB',spr:'Компонент SPR'};
+    const names={dg:'Изменение за 6 мес.',cb:'Центробанки',psl:'Частный сектор',xb:'Потоки капитала',spr:'Денежные спреды'};
     $('#components').innerHTML=Object.entries(names).map(([k,n])=>`<div class="component"><h3>${n} · ${k.toUpperCase()}</h3><strong>${num(latest[k])}</strong><p>Последнее доступное значение · ${date(latest.date)}</p></div>`).join('');
     $('#signals-table').innerHTML=signals.length?table(['Индикатор','Значение','Состояние','Оценка','Дата'],signals.map(x=>`<tr><td>${esc(x.name)}${x.description?`<small>${esc(x.description)}</small>`:''}</td><td>${signalValue(x)}</td><td><span class="pill ${x.status === 'Риск' ? 'risk' : 'neutral'}">${translate(x.status)}</span></td><td>${num(x.score)}</td><td>${date(x.as_of)}</td></tr>`)):'<div class="empty">Нет доступных сигналов</div>';
     $('#effectiveness').innerHTML=(d.effectiveness||[]).length?(d.effectiveness||[]).map(x=>`<div class="component"><h3>${esc(x.name)}</h3><strong>${pct(x.recent?.median_return)}</strong><p>Последние 5 лет: медианная доходность · ${num(x.recent?.count,0)} наблюдений</p><p>Доля положительных: ${x.recent?.positive_share==null?'—':num(x.recent.positive_share)+'%'}</p><p>Вся история: ${pct(x.long?.median_return)} · ${num(x.long?.count,0)} наблюдений · ${x.long?.positive_share==null?'—':num(x.long.positive_share)+'%'} положительных</p></div>`).join(''):'<div class="empty">Недостаточно данных для оценки результативности</div>';
-    const a=(state.analogsMode === 'factors' ? d.factor_analogs : d.analogs)||[]; $('#analogs-table').innerHTML=a.length?table(['Горизонт','Наблюдений','Медианная доходность','Положительных','Худшая просадка','Примеры'],a.map(x=>`<tr><td>${num(x.weeks,0)} недель</td><td>${num(x.count,0)}</td><td>${pct(x.median_return)}</td><td>${x.positive_share==null?'—':num(x.positive_share)+'%'}</td><td>${pct(x.worst_drawdown)}</td><td>${(x.examples||[]).map(e=>`${date(e.date)}: ${pct(e.return)}`).join('<br>')||'—'}</td></tr>`)):'<div class="empty">Недостаточно данных для поиска аналогов</div>';
+    const a=(state.analogsMode === 'factors' ? d.factor_analogs : d.analogs)||[]; $('#analogs-table').innerHTML=a.length?table(['Горизонт','Наблюдений','Медианная доходность','Положительных','Худшая просадка','Примеры'],a.map(x=>`<tr><td>${num(x.weeks,0)} нед.</td><td>${num(x.count,0)}</td><td>${pct(x.median_return)}</td><td>${x.positive_share==null?'—':num(x.positive_share)+'%'}</td><td>${pct(x.worst_drawdown)}</td><td>${(x.examples||[]).map(e=>`${date(e.date)}: ${pct(e.return)}`).join('<br>')||'—'}</td></tr>`)):'<div class="empty">Недостаточно данных для поиска аналогов</div>';
+    $$('.data-table').forEach(t=>{
+      const labels = [...t.querySelectorAll('th')].map(th=>th.textContent);
+      t.querySelectorAll('td').forEach(td=>td.dataset.label=labels[td.cellIndex]);
+    });
     renderCorrelation();
     drawCharts();
   }
@@ -53,9 +78,9 @@
     return [lo-pad,hi+pad]};
     const eg=ext('gli'),eb=ext('btc');
     const x=i=>p.l+i*cw/(rows.length-1),y=(v,e)=>p.t+(e[1]-v)*ch/(e[1]-e[0]);
-    ctx.font='10px Segoe UI';
-    ctx.fillStyle='#70847f';
-    ctx.strokeStyle='#263536';
+    ctx.font='11px Segoe UI';
+    ctx.fillStyle='#89999f';
+    ctx.strokeStyle='#263138';
     ctx.lineWidth=1;for(let i=0;i<5;i++){let yy=p.t+i*ch/4;
     ctx.beginPath();
     ctx.moveTo(p.l,yy);
@@ -65,15 +90,15 @@
     ctx.fillText(num(eg[1]-(eg[1]-eg[0])*i/4,1),p.l-7,yy+3);
     ctx.textAlign='left';
     ctx.fillText(num(eb[1]-(eb[1]-eb[0])*i/4,0),w-p.r+6,yy+3)}
-    for(let i=0;i<4;i++){let ix=Math.round(i*(rows.length-1)/3);
-    ctx.textAlign=i===0?'left':i===3?'right':'center';
-    ctx.fillText(date(rows[ix].date).replace(/ г\.$/,''),x(ix),h-4)}
+    const ticks=Math.min(rows.length,cw<280?2:4); for(let i=0;i<ticks;i++){let ix=Math.round(i*(rows.length-1)/(ticks-1));
+    ctx.textAlign=i===0?'left':i===ticks-1?'right':'center';
+    ctx.fillText(tickDate(rows[ix].date,rows.length*30),x(ix),h-4)}
     function line(k,e,color){ctx.strokeStyle=color;
     ctx.lineWidth=1.8;
     ctx.beginPath();
     let started=false;rows.forEach((v,i)=>{if(v[k]==null){started=false;return}const xx=x(i),yy=y(Number(v[k]),e);
     if(!started){ctx.moveTo(xx,yy);started=true}else ctx.lineTo(xx,yy)});
-    ctx.stroke()}line('gli',eg,'#a6e3cb');line('btc',eb,'#e4b46e');
+    ctx.stroke()}line('gli',eg,'#53e3b2');line('btc',eb,'#f4bc64');
     let idx=state.hover[id];
     const tip=wrap.querySelector('.tooltip');
     if(idx!=null&&rows[idx]){let row=rows[idx],xx=x(idx);
@@ -83,7 +108,7 @@
     ctx.moveTo(xx,p.t);
     ctx.lineTo(xx,p.t+ch);
     ctx.stroke();
-    ctx.setLineDash([]);[['gli',eg,'#a6e3cb'],['btc',eb,'#e4b46e']].forEach(([k,e,c])=>{if(row[k]!=null){ctx.fillStyle=c;
+    ctx.setLineDash([]);[['gli',eg,'#53e3b2'],['btc',eb,'#f4bc64']].forEach(([k,e,c])=>{if(row[k]!=null){ctx.fillStyle=c;
     ctx.beginPath();
     ctx.arc(xx,y(row[k],e),3,0,Math.PI*2);
     ctx.fill()}});
@@ -91,10 +116,10 @@
     tip.classList.remove('hidden');
     tip.style.left=Math.min(Math.max(0,xx+12),w-145)+'px';
     tip.style.top='12px'}else tip.classList.add('hidden');
-    canvas.onmousemove=e=>{let xx=e.clientX-canvas.getBoundingClientRect().left;
+    canvas.onpointermove=e=>{let xx=e.clientX-canvas.getBoundingClientRect().left;
     state.hover[id]=Math.max(0,Math.min(rows.length-1,Math.round((xx-p.l)/cw*(rows.length-1))));
     drawChart(id)};
-    canvas.onmouseleave=()=>{state.hover[id]=null;
+    canvas.onpointerleave=()=>{state.hover[id]=null;
     drawChart(id)};
   }
 
@@ -126,7 +151,7 @@
     if (rows.length < 2) { $('#btc-summary').textContent = ''; return; }
     const first = rows[0], last = rows[rows.length - 1];
     const change = first.value ? (last.value / first.value - 1) * 100 : null;
-    $('#btc-summary').innerHTML = `${money(last.value)} <span>${last.live ? 'LIVE' : `на ${date(last.time)}`} · ${pct(change)} за период</span>`;
+    $('#btc-summary').innerHTML = `${money(last.value)} <span style="color:${change<0?'#fb9686':'#53e3b2'}">${last.live ? 'LIVE' : `на ${date(last.time)}`} · ${pct(change)} за период</span>`;
     const left = 52, right = 12, top = 14, bottom = 27;
     const width = rect.width - left - right, height = rect.height - top - bottom;
     if (width <= 0 || height <= 0) return;
@@ -136,29 +161,30 @@
     const lo = min - pad, hi = max + pad;
     const x = t => left + (t - first.time) / (last.time - first.time || 1) * width;
     const y = v => top + (hi - v) / (hi - lo) * height;
-    ctx.font = '10px Segoe UI';
-    ctx.fillStyle = '#70847f';
-    ctx.strokeStyle = '#263536';
+    ctx.font = '11px Segoe UI';
+    ctx.fillStyle = '#89999f';
+    ctx.strokeStyle = '#263138';
     for (let i = 0; i < 5; i++) {
       const yy = top + i * height / 4;
       ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(rect.width - right, yy); ctx.stroke();
       ctx.textAlign = 'right'; ctx.fillText(num(hi - (hi - lo) * i / 4, 0), left - 6, yy + 3);
     }
-    for (let i = 0; i < 4; i++) {
-      const t = first.time + (last.time - first.time) * i / 3;
-      ctx.textAlign = i === 0 ? 'left' : i === 3 ? 'right' : 'center';
-      ctx.fillText(date(t).replace(/ г\.$/, ''), x(t), rect.height - 4);
+    const ticks = width < 330 ? 3 : 5;
+    for (let i = 0; i < ticks; i++) {
+      const t = first.time + (last.time - first.time) * i / (ticks-1);
+      ctx.textAlign = i === 0 ? 'left' : i === ticks-1 ? 'right' : 'center';
+      ctx.fillText(tickDate(t,(last.time-first.time)/86400000), x(t), rect.height - 4);
     }
     ctx.beginPath();
     rows.forEach((p, i) => i ? ctx.lineTo(x(p.time), y(p.value)) : ctx.moveTo(x(p.time), y(p.value)));
     ctx.lineTo(x(last.time), top + height); ctx.lineTo(x(first.time), top + height); ctx.closePath();
     const gradient = ctx.createLinearGradient(0, top, 0, top + height);
-    gradient.addColorStop(0, 'rgba(166,227,203,.25)'); gradient.addColorStop(1, 'rgba(166,227,203,0)');
+    gradient.addColorStop(0, 'rgba(244,188,100,.25)'); gradient.addColorStop(1, 'rgba(244,188,100,0)');
     ctx.fillStyle = gradient; ctx.fill();
-    ctx.strokeStyle = '#a6e3cb'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = '#f4bc64'; ctx.lineWidth = 2; ctx.beginPath();
     rows.forEach((p, i) => i ? ctx.lineTo(x(p.time), y(p.value)) : ctx.moveTo(x(p.time), y(p.value)));
     ctx.stroke();
-    if (last.live) { ctx.fillStyle = '#a6e3cb'; ctx.beginPath(); ctx.arc(x(last.time), y(last.value), 4, 0, Math.PI * 2); ctx.fill(); }
+    if (last.live) { ctx.fillStyle = '#f4bc64'; ctx.beginPath(); ctx.arc(x(last.time), y(last.value), 4, 0, Math.PI * 2); ctx.fill(); }
     const tip = wrap.querySelector('.tooltip');
     const idx = state.hover.overview;
     if (idx != null && rows[idx]) {
@@ -167,13 +193,13 @@
       tip.innerHTML = `<b>${date(p.time)}</b><br>BTC: ${money(p.value)}${p.live ? ' · LIVE' : ''}`;
       tip.classList.remove('hidden'); tip.style.left = Math.min(Math.max(0,xx+12),rect.width-145)+'px'; tip.style.top='12px';
     } else tip.classList.add('hidden');
-    canvas.onmousemove = e => {
+    canvas.onpointermove = e => {
       const time = first.time + (e.clientX - rect.left - left) / width * (last.time - first.time);
       let best = 0;
       for (let i=1;i<rows.length;i++) if (Math.abs(rows[i].time-time)<Math.abs(rows[best].time-time)) best=i;
       state.hover.overview=best; drawBtc();
     };
-    canvas.onmouseleave = () => { state.hover.overview=null; drawBtc(); };
+    canvas.onpointerleave = () => { state.hover.overview=null; drawBtc(); };
   }
   $$('#overview-mode button').forEach(button => button.addEventListener('click', () => {
     state.overviewMode = button.dataset.mode; state.hover.overview = null;
@@ -182,7 +208,7 @@
     $('#overview-chart-title').textContent = btc ? 'Динамика Bitcoin' : 'Ликвидность и Bitcoin';
     $('#overview-chart-subtitle').textContent = btc ? 'Дневная цена BTC / USD' : 'GLI на дату доступности и BTC на ближайшую предшествующую неделю';
     $('#btc-summary').classList.toggle('hidden', !btc);
-    $('#overview-legend').innerHTML = btc ? '<span><i class="mint"></i> BTC / USD</span>' : '<span><i class="mint"></i> GLI</span><span><i class="amber"></i> BTC / USD</span>';
+    $('#overview-legend').innerHTML = btc ? '<span><i class="amber"></i> BTC / USD</span>' : '<span><i class="mint"></i> GLI</span><span><i class="amber"></i> BTC / USD</span>';
     drawChart('overview');
   }));
   $$('#analogs-mode button').forEach(button => button.addEventListener('click', () => {
@@ -254,15 +280,15 @@
     $$('.updated').forEach(e=>e.textContent=datetime(s.updated_at));
     $('#side-updated').textContent=s.updated_at?`Обновлено: ${datetime(s.updated_at)}`:'Данные еще не обновлялись';
     $('#side-mode').textContent=s.refreshing?'Обновление данных':s.updated_at?'Данные доступны':'Ожидание данных';$('.status-dot').classList.toggle('ok',!!s.updated_at);
-    $('#ai-badge').textContent=s.ai_provider==='openrouter'?'AI · OPENROUTER':s.ai_provider==='openai'?'AI · OPENAI':s.ai_provider==='local'?'ЛОКАЛЬНЫЙ РЕЖИМ':s.ai_enabled?'AI · OPENAI':'ЛОКАЛЬНЫЙ РЕЖИМ';
+    $('#ai-badge').textContent=s.ai_provider==='openrouter'?'AI · OpenRouter':s.ai_provider==='openai'?'AI · OPENAI':s.ai_provider==='local'?'Локальный режим':s.ai_enabled?'AI · OPENAI':'Локальный режим';
     const failures = Object.entries(s.sources || {}).filter(([,v])=>v.startsWith('error:'));
     const alert = $('#source-alert');
     alert.classList.toggle('hidden', failures.length===0);
-    alert.textContent = 'Не обновились ' + failures.map(([k])=>k.toUpperCase()).join(', ') +
+    alert.textContent = 'Не обновились ' + failures.map(([k])=>({dgs2:'ставка США 2Y',nfci:'NFCI',baa10y:'спред Baa'}[k]||k.toUpperCase())).join(', ') +
       '. Сохранены предыдущие значения. Сверьте даты показателей.';
-    $('#update-mode').textContent = s.auto ? 'АВТООБНОВЛЕНИЕ РАЗ В ЧАС' : 'РУЧНОЕ ОБНОВЛЕНИЕ';
+    $('#update-mode').textContent = s.auto ? 'Автообновление раз в час' : 'Ручное обновление';
     $('#refresh').disabled=!!s.refreshing;
-    $('#refresh').innerHTML=s.refreshing?'<span>↻</span> Обновление...':'<span>↻</span> Обновить данные';
+    if ($('#refresh-label')) $('#refresh-label').textContent=s.refreshing?'Обновление…':'Обновить';
     const p=state.price||{};
     $('#top-price').textContent=money(p.price);$('.market-label i').classList.toggle('is-live', p.live === true);
     $('#price-status').textContent=p.live===true?'LIVE':p.price!=null?'СОХРАНЕНО':'НЕТ ДАННЫХ';
@@ -289,25 +315,69 @@
   $('#refresh').addEventListener('click',async()=>{try{$('#refresh').disabled=true;await api('/api/refresh',{method:'POST'});await poll()}catch(e){$('#notice').textContent='Обновление: '+e.message;
     $('#notice').classList.remove('hidden');
     $('#refresh').disabled=false}});
-  function renderHistory(){const r=state.reports;
-    $('#history-count').textContent=r.length;
-    $('#history').innerHTML=r.length?r.map(x=>`<button class="history-item" data-id="${esc(x.id)}"><b>${esc(x.question||'Обзор рынка')}</b><small>${datetime(x.created_at)} · ${x.mode==='openrouter'?'OpenRouter':x.mode==='openai'?'AI':'Локально'}</small></button>`).join(''):'<div class="empty">Здесь появятся ваши обзоры и ответы.</div>'; $$('#history .history-item').forEach(el=>el.addEventListener('click',()=>{const item=r.find(x=>String(x.id)===el.dataset.id);
-    if(item)showReport(item)}));}
-  function showReport(r){$('#chat').innerHTML=`${r.question?`<div class="message user"><span class="message-label">ВАШ ВОПРОС</span>${esc(r.question)}</div>`:''}<div class="message"><span class="message-label">${r.mode==='openrouter'?'OPENROUTER':r.mode==='openai'?'AI-АНАЛИТИК':'ЛОКАЛЬНЫЙ ОБЗОР'} · ${datetime(r.created_at)}</span>${esc(r.answer)}</div>`;}
-  async function loadReports(){try{const x=await api('/api/reports');
-    state.reports=Array.isArray(x)?x:(x.reports||[]);
-    renderHistory()}catch{$('#history').innerHTML='<div class="empty">История сейчас недоступна.</div>'}}
-  async function ask(question){if(state.busy)return;
-    state.busy=true;
-    $('#generate').disabled=true;
-    $('#chat-form button').disabled=true;
-    $('#chat').innerHTML='<div class="empty">Готовим ответ на основе доступных данных...</div>';try{const report=await api('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});showReport(report);
-    $('#question').value='';await loadReports()}catch(e){$('#chat').innerHTML=`<div class="empty">Не удалось получить ответ: ${esc(e.message)}</div>`}finally{state.busy=false;
-    $('#generate').disabled=false;
-    $('#chat-form button').disabled=false}}
-  $('#chat-form').addEventListener('submit',e=>{e.preventDefault();
-    const q=$('#question').value.trim();
-    if(q)ask(q)});
-    $('#generate').addEventListener('click',()=>ask(''));loadReports();
+  // Each report row is one exchange; thread_id groups exchanges into conversations.
+  let currentThread=null, draft=null, historyLoading=true;
+  function threads(){
+    const groups=new Map();
+    state.reports.forEach(row=>{const id=String(row.thread_id);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row)});
+    return groups;
+  }
+  function controls(){
+    const disabled=state.busy||historyLoading;
+    $('#generate').disabled=disabled; $('#new-chat').disabled=disabled;
+    $('#question').disabled=disabled; $('#chat-form button').disabled=disabled;
+    $$('#history button').forEach(button=>button.disabled=disabled);
+  }
+  function renderHistory(){
+    const groups=threads(); $('#history-count').textContent=groups.size;
+    $('#history').innerHTML=groups.size?[...groups].map(([id,rows])=>{
+      const first=rows[rows.length-1], latest=rows[0];
+      return `<button type="button" class="history-item${id===currentThread?' active':''}" data-thread="${esc(id)}" ${id===currentThread?'aria-current="true"':''}><b>${esc(first.question||'Обзор рынка')}</b><small>${esc(datetime(latest.created_at))} · ответов: ${rows.length}</small></button>`;
+    }).join(''):'<div class="empty">Здесь появятся ваши диалоги и обзоры.</div>';
+    $$('#history .history-item').forEach(el=>el.addEventListener('click',()=>{
+      if(state.busy)return;
+      currentThread=el.dataset.thread;draft=null;renderChat();renderHistory();
+      if(window.innerWidth<=800) $('.chat-card').scrollIntoView({block:'start'});
+    })); controls();
+  }
+  function answerMarkup(value){
+    // Escape before introducing the only supported inline markup.
+    return esc(value).split(/\n\s*\n/).map(p=>`<p>${p.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')}</p>`).join('');
+  }
+  function userMessage(question){return `<div class="message user"><span class="message-label">${question?'Вы':'ЗАПРОС ОбзорА'}</span>${question?esc(question):'Обзор рынка'}</div>`;}
+  function renderChat(){
+    const rows=currentThread?(threads().get(currentThread)||[]).slice().reverse():[];
+    let html=rows.map(r=>`${userMessage(r.question)}<div class="message assistant"><span class="message-label">${r.mode==='openrouter'?'OpenRouter':r.mode==='openai'?'AI-аналитик':'Локальная сводка'} · ${esc(datetime(r.created_at))}</span><div class="message-body">${answerMarkup(r.answer)}</div></div>`).join('');
+    if(draft){html+=userMessage(draft.question);html+=state.busy?'<div class="message pending" role="status"><span class="message-label">AI-аналитик</span>Готовлю ответ<span class="typing-dots">...</span></div>':`<div class="message chat-error" role="alert">Не удалось получить ответ: ${esc(draft.error)} <button type="button" id="retry-answer">Повторить</button></div>`;}
+    $('#chat').innerHTML=html||'<div class="chat-welcome"><div class="welcome-icon">✧</div><h3>Начните с вопроса</h3><p>Например: что сейчас происходит с ликвидностью и какие сигналы выделяются?</p></div>';
+    const retry=$('#retry-answer');if(retry)retry.addEventListener('click',()=>sendDraft());
+    const chat=$('#chat');chat.scrollTop=chat.scrollHeight;
+  }
+  async function loadReports(){
+    historyLoading=true;controls();
+    try{const x=await api('/api/reports');state.reports=Array.isArray(x)?x:[];
+      if(!currentThread&&state.reports.length)currentThread=String(state.reports[0].thread_id);
+      renderChat();renderHistory();
+    }catch{ $('#history').innerHTML='<div class="empty">История сейчас недоступна. <button type="button" id="retry-history">Повторить</button></div>';$('#retry-history').addEventListener('click',loadReports); }
+    finally{historyLoading=false;controls()}
+  }
+  async function sendDraft(){
+    if(state.busy||!draft)return;
+    state.busy=true;controls();renderChat();
+    const body={question:draft.question};if(draft.threadId)body.thread_id=draft.threadId;
+    try{const row=await api('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      state.reports.unshift(row);currentThread=String(row.thread_id);draft=null;
+    }catch(e){draft.error=e.message;}
+    finally{state.busy=false;renderChat();renderHistory();controls();if(window.innerWidth>700) $("#question").focus({preventScroll:true});}
+  }
+  function ask(question,newThread=false){
+    if(state.busy||historyLoading)return;
+    if(newThread)currentThread=null;
+    draft={question,threadId:newThread?null:currentThread,error:''};
+    $('#question').value='';sendDraft();
+  }
+  $('#question').maxLength=1200;
+  $('#chat-form').addEventListener('submit',e=>{e.preventDefault();const q=$('#question').value.trim();if(q)ask(q)});
+  $('#new-chat').addEventListener('click',()=>{if(state.busy)return;currentThread=null;draft=null;$('#question').value='';renderChat();renderHistory();$('#question').focus()});
+  $('#generate').addEventListener('click',()=>ask('',true));loadReports();
 })();
-
