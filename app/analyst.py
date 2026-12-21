@@ -54,9 +54,15 @@ def local_report(data, question):
 
 
 DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+GLM_MODELS = ("glm-4.7-flash", "glm-4.5-flash")
 
 
 def provider():
+    if os.getenv("ENABLE_GLM") == "1":
+        model = os.getenv("GLM_MODEL", GLM_MODELS[0]).strip()
+        if os.getenv("GLM_API_KEY", "").strip() and model in GLM_MODELS:
+            return "glm"
+        return "local"
     if os.getenv("ENABLE_OPENROUTER") == "1":
         model = os.getenv("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip()
         if os.getenv("OPENROUTER_API_KEY", "").strip() and (model.endswith(":free") or model == "openrouter/free"):
@@ -69,6 +75,29 @@ def provider():
 
 def enabled():
     return provider() != "local"
+
+
+def glm_chat(messages):
+    """Retry a busy model once within the same free Flash pair."""
+    first = os.getenv("GLM_MODEL", GLM_MODELS[0]).strip()
+    headers = {"Authorization": f"Bearer {os.environ['GLM_API_KEY'].strip()}"}
+    for model in sorted(GLM_MODELS, key=lambda name: name != first):
+        try:
+            response = httpx.post(
+                "https://api.z.ai/api/paas/v4/chat/completions",
+                headers=headers, timeout=35,
+                json={"model": model, "messages": messages, "max_tokens": 1400,
+                      "thinking": {"type": "disabled"}},
+            )
+        except httpx.TimeoutException:
+            continue
+        if response.status_code in (429, 500, 502, 503, 504):
+            continue
+        response.raise_for_status()
+        text = response.json()["choices"][0]["message"]["content"]
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    raise ValueError("GLM unavailable")
 
 
 def generate(data, question, history=()):
@@ -89,6 +118,7 @@ def generate(data, question, history=()):
         "В asset указана выбранная монета, котировка в USD на момент at и процентное изменение за сутки change24h. "
         "Если live=false, уточни дату котировки. Если данных нет, не угадывай. Если монета не названа, учитывай выбор. "
         "Оценка, риск, сигналы и история аналогов рассчитаны только для BTC. Не переноси выводы на другие монеты. "
+        "Не выдавай внутренние названия полей за тикеры. Например, dxy13 означает изменение индекса DXY за 13 недель. "
         "Срез недельный. analogs отобраны по баллу ±10, factor_analogs по DXY, GLI и ставке США. "
         "Используй цифры только когда они нужны. Данные для справки: " + json.dumps(context, ensure_ascii=False))
     messages = []
@@ -97,6 +127,8 @@ def generate(data, question, history=()):
         messages.append({"role":"assistant", "content":row["answer"][:4000]})
     messages.append({"role":"user", "content":question or "Составь краткий обзор рынка с датой, факторами и рисками."})
     try:
+        if selected == "glm":
+            return glm_chat([{"role": "system", "content": instructions}, *messages]), "glm"
         if selected == "openrouter":
             response = httpx.post("https://openrouter.ai/api/v1/chat/completions",
                 headers={"Authorization": f"Bearer {os.getenv('OPENROUTER_API_KEY', '').strip()}"}, timeout=90,
@@ -122,4 +154,5 @@ def generate(data, question, history=()):
                     return part["text"].strip(), "openai"
     except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
         pass
-    return f"{'OpenRouter' if selected == 'openrouter' else 'OpenAI'} недоступен. Сформирована локальная сводка.\n\n" + local_report(data, question), "local"
+    name = {"glm": "GLM", "openrouter": "OpenRouter", "openai": "OpenAI"}[selected]
+    return f"{name} недоступен. Сформирована локальная сводка.\n\n" + local_report(data, question), "local"

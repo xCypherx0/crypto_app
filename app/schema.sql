@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS reports (
     created_at timestamptz NOT NULL DEFAULT now(),
     question text NOT NULL,
     answer text NOT NULL,
-    mode text NOT NULL CONSTRAINT reports_mode_check CHECK (mode IN ('local', 'openai', 'openrouter')),
+    mode text NOT NULL CONSTRAINT reports_mode_check CHECK (mode IN ('local', 'openai', 'openrouter', 'glm')),
     as_of date REFERENCES observations(day)
 );
 
@@ -28,4 +28,4 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS thread_id uuid NOT NULL DEFAULT gen
 CREATE INDEX IF NOT EXISTS reports_thread_idx ON reports(thread_id, id);
 
 ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_mode_check;
-ALTER TABLE reports ADD CONSTRAINT reports_mode_check CHECK (mode IN ('local', 'openai', 'openrouter'));
+ALTER TABLE reports ADD CONSTRAINT reports_mode_check CHECK (mode IN ('local', 'openai', 'openrouter', 'glm'));

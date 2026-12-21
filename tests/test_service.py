@@ -14,7 +14,9 @@ from app.analytics import analyze, find_analogs
 
 @pytest.fixture(autouse=True)
 def isolate_provider_credentials(monkeypatch):
-    for key in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ENABLE_OPENROUTER", "ENABLE_OPENAI"):
+    for key in ("ENABLE_GLM", "GLM_API_KEY", "GLM_MODEL",
+                "ENABLE_OPENROUTER", "OPENROUTER_API_KEY", "OPENROUTER_MODEL",
+                "ENABLE_OPENAI", "OPENAI_API_KEY", "OPENAI_MODEL"):
         monkeypatch.delenv(key, raising=False)
 
 
@@ -65,6 +67,94 @@ def test_openai_response_format(monkeypatch, overview):
         json={"output": [{"content": [{"type": "output_text", "text": "Сводка"}]}]})
     monkeypatch.setattr(httpx, "post", Mock(return_value=response))
     assert analyst.generate(overview, "") == ("Сводка", "openai")
+
+
+def test_glm_default_request_takes_precedence_over_openrouter(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_GLM", "1")
+    monkeypatch.setenv("GLM_API_KEY", "glm-key")
+    monkeypatch.setenv("ENABLE_OPENROUTER", "1")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "openrouter-key")
+    response = httpx.Response(200, request=httpx.Request("POST", "https://example.org"),
+        json={"choices": [{"message": {"content": "Сводка"}}]})
+    post = Mock(return_value=response)
+    monkeypatch.setattr(httpx, "post", post)
+
+    assert analyst.provider() == "glm"
+    assert analyst.generate(overview, "Как менялась ликвидность?") == ("Сводка", "glm")
+    assert post.call_count == 1
+    assert post.call_args.args[0] == "https://api.z.ai/api/paas/v4/chat/completions"
+    assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer glm-key"
+    payload = post.call_args.kwargs["json"]
+    assert payload["model"] == "glm-4.7-flash"
+    assert payload["thinking"] == {"type": "disabled"}
+    assert payload["messages"][0]["role"] == "system"
+    assert payload["messages"][-1] == {"role": "user", "content": "Как менялась ликвидность?"}
+
+
+def test_glm_receives_live_btc_time_as_iso_string(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_GLM", "1")
+    monkeypatch.setenv("GLM_API_KEY", "dummy")
+    monkeypatch.setattr(main.app.state, "overview", overview, raising=False)
+    monkeypatch.setattr(main.markets, "current", lambda symbol: {"symbol": symbol, "change24h": 1})
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(price, "quote", (123, now))
+    monkeypatch.setattr(database, "save_report", lambda q, answer, mode, day, thread: (answer, mode))
+    chat = Mock(return_value="Ответ")
+    monkeypatch.setattr(analyst, "glm_chat", chat)
+    assert main.make_report("Какая цена BTC?") == ("Ответ", "glm")
+    assert now.isoformat() in chat.call_args.args[0][0]["content"]
+
+
+def test_glm_requires_opt_in(monkeypatch, overview):
+    monkeypatch.setenv("GLM_API_KEY", "dummy")
+    post = Mock()
+    monkeypatch.setattr(httpx, "post", post)
+
+    assert analyst.provider() == "local"
+    assert analyst.generate(overview, "")[1] == "local"
+    post.assert_not_called()
+
+
+def test_unsupported_glm_model_is_rejected(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_GLM", "1")
+    monkeypatch.setenv("GLM_API_KEY", "dummy")
+    monkeypatch.setenv("GLM_MODEL", "glm-4.7")
+    post = Mock()
+    monkeypatch.setattr(httpx, "post", post)
+
+    assert analyst.provider() == "local"
+    assert analyst.generate(overview, "")[1] == "local"
+    post.assert_not_called()
+
+
+@pytest.mark.parametrize(("primary", "secondary"), [
+    ("glm-4.7-flash", "glm-4.5-flash"),
+    ("glm-4.5-flash", "glm-4.7-flash"),
+])
+def test_glm_rate_limit_retries_with_other_free_model(monkeypatch, overview, primary, secondary):
+    monkeypatch.setenv("ENABLE_GLM", "1")
+    monkeypatch.setenv("GLM_API_KEY", "dummy")
+    monkeypatch.setenv("GLM_MODEL", primary)
+    request = httpx.Request("POST", "https://example.org")
+    response = httpx.Response(200, request=request,
+        json={"choices": [{"message": {"content": "Сводка"}}]})
+    post = Mock(side_effect=[httpx.Response(429, request=request), response])
+    monkeypatch.setattr(httpx, "post", post)
+
+    assert analyst.generate(overview, "") == ("Сводка", "glm")
+    assert [call.kwargs["json"]["model"] for call in post.call_args_list] == [primary, secondary]
+
+
+def test_glm_unauthorized_returns_local_report_without_retry(monkeypatch, overview):
+    monkeypatch.setenv("ENABLE_GLM", "1")
+    monkeypatch.setenv("GLM_API_KEY", "dummy")
+    response = httpx.Response(401, request=httpx.Request("POST", "https://example.org"))
+    post = Mock(return_value=response)
+    monkeypatch.setattr(httpx, "post", post)
+
+    text, mode = analyst.generate(overview, "")
+    assert "недоступен" in text and mode == "local"
+    assert post.call_count == 1
 
 
 def test_openrouter_request_is_free_only(monkeypatch, overview):
@@ -157,8 +247,9 @@ def test_reports_mode_migration_preserves_existing_rows():
         conn.execute("CREATE TEMP TABLE reports (mode text NOT NULL CHECK (mode IN ('local', 'openai'))) ON COMMIT DROP")
         conn.execute("INSERT INTO reports VALUES ('local'), ('openai')")
         conn.execute("ALTER TABLE reports DROP CONSTRAINT" + migration)
-        conn.execute("INSERT INTO reports VALUES ('openrouter')")
-        assert conn.execute("SELECT mode FROM reports ORDER BY mode").fetchall() == [("local",), ("openai",), ("openrouter",)]
+        conn.execute("INSERT INTO reports VALUES ('openrouter'), ('glm')")
+        assert conn.execute("SELECT mode FROM reports ORDER BY mode").fetchall() == [
+            ("glm",), ("local",), ("openai",), ("openrouter",)]
 
 def test_chat_context(monkeypatch, overview):
     monkeypatch.setenv("ENABLE_OPENROUTER", "1")

@@ -78,7 +78,7 @@ def make_report(question, local_only=False, thread_id=None, symbol=None):
         if selected == "BTC":
             tick = price.current()
             if tick["live"]:
-                asset.update(tick, source="Coinbase", change24h_source="CoinGecko")
+                asset.update(tick, at=tick["at"].isoformat(), source="Coinbase", change24h_source="CoinGecko")
         data = {**data, "asset": asset}
         # Сохраняем выбранную монету вместе с вопросом для последующих уточнений.
         if selected != "BTC":

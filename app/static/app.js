@@ -277,11 +277,13 @@
     state.ranges[holder.dataset.chart]=b.dataset.range;updateQuote();
     state.hover[holder.dataset.chart]=null;
     drawChart(holder.dataset.chart)})); window.addEventListener('resize',drawCharts);
+  const providerNames={glm:'GLM',openrouter:'OpenRouter',openai:'OpenAI'};
   function renderStatus(){const s=state.status||{};
     $$('.updated').forEach(e=>e.textContent=datetime(s.updated_at));
     $('#side-updated').textContent=s.updated_at?`Макроданные · ${new Date(s.updated_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:'Данные еще не обновлялись';
     $('#side-updated').title=datetime(s.updated_at);
-    $('#ai-badge').textContent=s.ai_provider==='openrouter'?'AI · OpenRouter':s.ai_provider==='openai'?'AI · OPENAI':s.ai_provider==='local'?'Локальный режим':s.ai_enabled?'AI · OPENAI':'Локальный режим';
+    const provider=providerNames[s.ai_provider];
+    $('#ai-badge').textContent=provider ? 'AI · '+provider : 'Локальный режим';
     const failures = Object.entries(s.sources || {}).filter(([,v])=>v.startsWith('error:'));
     const alert = $('#source-alert');
     const info = $('#source-info');
@@ -353,7 +355,7 @@
   function userMessage(question){return `<div class="message user"><span class="message-label">${question?'Вы':'Запрос обзора'}</span>${question?esc(question):'Обзор рынка'}</div>`;}
   function renderChat(){
     const rows=currentThread?(threads().get(currentThread)||[]).slice().reverse():[];
-    let html=rows.map(r=>`${userMessage(r.question)}<div class="message assistant"><span class="message-label">${r.mode==='openrouter'?'OpenRouter':r.mode==='openai'?'AI-аналитик':'Локальная сводка'} · ${esc(datetime(r.created_at))}</span><div class="message-body">${answerMarkup(r.answer)}</div></div>`).join('');
+    let html=rows.map(r=>`${userMessage(r.question)}<div class="message assistant"><span class="message-label">${providerNames[r.mode] || 'Локальная сводка'} · ${esc(datetime(r.created_at))}</span><div class="message-body">${answerMarkup(r.answer)}</div></div>`).join('');
     if(draft){html+=userMessage(draft.symbol?'['+draft.symbol+'] '+draft.question:draft.question);html+=state.busy?'<div class="message pending" role="status"><span class="message-label">AI-аналитик</span>Готовлю ответ<span class="typing-dots">...</span></div>':`<div class="message chat-error" role="alert">Не удалось получить ответ: ${esc(draft.error)} <button type="button" id="retry-answer">Повторить</button></div>`;}
     $('#chat').innerHTML=html||'<div class="chat-welcome"><h3>Что разберём?</h3><p>Спросите, как изменилась цена за сутки или почему у Bitcoin такая оценка.</p></div>';
     const retry=$('#retry-answer');if(retry)retry.addEventListener('click',()=>sendDraft());
