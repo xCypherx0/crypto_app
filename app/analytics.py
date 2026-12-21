@@ -164,8 +164,15 @@ def analyze(df):
         effectiveness.append({"id": key, "name": name, "recent": _stats(recent), "long": _stats(selected)})
     daily_btc = data.btc.dropna()
     daily = [{"date": date, "btc": btc} for date, btc in daily_btc.items() if btc > 0]
+    # Descriptive overlays use observed dates. The signal model above retains its publication lags.
+    comparisons = {
+        key: {day.strftime("%Y-%m-%d"): value for day, value in data[key].dropna().items()
+              if key != "dxy" or value > 0}
+        for key in ("dxy", "dgs2", "nfci")
+    }
     return _clean({"signal_history": signal_history, "observations": observations,
-                   "daily": daily, "factor_analogs": factor_analogs, "summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
+                   "daily": daily, "comparisons": comparisons, "factor_analogs": factor_analogs,
+                   "summary": {"as_of": last, "btc": week.at[last, "btc"], "score": current, "regime": regime, "risk": risk, "available_signals": count.loc[last]}, "signals": signals, "series": series, "gli": gli, "analogs": analogs, "effectiveness": effectiveness})
 
 
 def find_analogs(week, eligible):

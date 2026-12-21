@@ -25,7 +25,7 @@
   window.addEventListener('hashchange',showPage); showPage();
   $$('.explain').forEach(button=>button.addEventListener('click',()=>{
     const page=button.closest('.research').id;
-    document.dispatchEvent(new CustomEvent('explain',{detail:research.question(page)}));
+    document.dispatchEvent(new CustomEvent('explain',{detail:{question:research.question(page),symbol:'BTC'}}));
   }));
   function metric(label,value,detail){return `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value">${value}</div><div class="metric-detail">${detail}</div></div>`;}
   function table(headers,rows){return `<div class="table-scroll"><table class="data-table"><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
@@ -91,80 +91,32 @@
   }
   document.fonts.ready.then(()=>drawCharts());
   function drawCharts(){['overview','liquidity'].forEach(drawChart); research.redraw();}
-  function drawChart(id){if (id === 'overview' && state.overviewMode === 'btc') return drawBtc();
-    const canvas=$(`#${id}-chart`); if(!canvas||!canvas.offsetWidth)return; const d=state.data||{};
-    const asset=id==='overview'?markets.symbol:'BTC';
-    const series=id==='overview'?markets.series(d):d.series||[];
-    const g=(d.gli||[]).filter(point=>id!=='overview'||point.date>=series[0]?.date);
-    let rows = g.map(point => {
-      const shift = id === 'liquidity' ? state.shift : 0;
-      const target = Date.parse(point.date) + shift * 7 * 86400000;
-      const targetDate = new Date(target).toISOString().slice(0, 10);
-      const btc = priceAt(series, target);
-      return {date: targetDate, sourceDate: point.date, gli: point.gli, btc};
-    }); if (id==='liquidity' && state.shift) rows=rows.filter(row=>row.date<=series.at(-1)?.date); const n=state.ranges[id]; if(n!=='all'&&rows.length){let end=new Date(rows.at(-1).date).getTime(), start=end-Number(n)*86400000;rows=rows.filter(x=>new Date(x.date).getTime()>=start);} rows=rows.filter(x=>x.gli!=null||x.btc!=null); const wrap=canvas.parentElement;
-    wrap.querySelector('.chart-empty').classList.toggle('hidden',rows.length>1);
-    const rect=canvas.getBoundingClientRect(), ratio=window.devicePixelRatio||1;
-    canvas.width=rect.width*ratio;
-    canvas.height=rect.height*ratio;
-    const ctx=canvas.getContext('2d');
-    ctx.scale(ratio,ratio);
-    let w=rect.width,h=rect.height,p={l:39,r:62,t:14,b:27},cw=w-p.l-p.r,ch=h-p.t-p.b; if(rows.length<2||cw<20){wrap.querySelector('.tooltip').classList.add('hidden');return;}
-    const ext=k=>{const values=rows.map(x=>Number(x[k])).filter((v,i)=>rows[i][k]!=null&&Number.isFinite(v));
-    if(!values.length)return [0,1];
-    let lo=Math.min(...values),hi=Math.max(...values), pad=(hi-lo)*.12||Math.abs(hi)*.02||1;
-    return [lo-pad,hi+pad]};
-    const eg=ext('gli'),eb=ext('btc');
-    const x=i=>p.l+i*cw/(rows.length-1),y=(v,e)=>p.t+(e[1]-v)*ch/(e[1]-e[0]);
-    ctx.font='12px Manrope, Segoe UI';
-    ctx.fillStyle='#707574';
-    ctx.strokeStyle='#e4e6e5';
-    ctx.lineWidth=1;for(let i=0;i<5;i++){let yy=p.t+i*ch/4;
-    ctx.beginPath();
-    ctx.moveTo(p.l,yy);
-    ctx.lineTo(w-p.r,yy);
-    ctx.stroke();
-    ctx.textAlign='right';
-    ctx.fillText(num(eg[1]-(eg[1]-eg[0])*i/4,1),p.l-7,yy+3);
-    ctx.textAlign='left';
-    ctx.fillText(num(eb[1]-(eb[1]-eb[0])*i/4,eb[1]<1?5:eb[1]<100?2:0),w-p.r+6,yy+3)}
-    const ticks=Math.min(rows.length,cw<280?2:Math.min(10,Math.floor(cw/112)+1)); for(let i=0;i<ticks;i++){let ix=Math.round(i*(rows.length-1)/(ticks-1));
-    ctx.textAlign=i===0?'left':i===ticks-1?'right':'center';
-    ctx.fillText(tickDate(rows[ix].date,rows.length*30),x(ix),h-4)}
-    function line(k,e,color){ctx.strokeStyle=color;
-    ctx.lineWidth=2.3;ctx.lineJoin="round";
-    ctx.beginPath();
-    let started=false;rows.forEach((v,i)=>{if(v[k]==null){started=false;return}const xx=x(i),yy=y(Number(v[k]),e);
-    if(!started){ctx.moveTo(xx,yy);started=true}else ctx.lineTo(xx,yy)});
-    ctx.stroke()}line('gli',eg,'#087f78');line('btc',eb,'#e45b1a');
-    let idx=state.hover[id];
-    const tip=wrap.querySelector('.tooltip');
-    if(idx!=null&&rows[idx]){let row=rows[idx],xx=x(idx);
-    ctx.strokeStyle='#6b8580';
-    ctx.setLineDash([3,4]);
-    ctx.beginPath();
-    ctx.moveTo(xx,p.t);
-    ctx.lineTo(xx,p.t+ch);
-    ctx.stroke();
-    ctx.setLineDash([]);[['gli',eg,'#087f78'],['btc',eb,'#e45b1a']].forEach(([k,e,c])=>{if(row[k]!=null){ctx.fillStyle=c;
-    ctx.beginPath();
-    ctx.arc(xx,y(row[k],e),3,0,Math.PI*2);
-    ctx.fill()}});
-    tip.innerHTML=`<b>${date(row.date)}</b><br>GLI: ${num(row.gli)}${row.sourceDate && row.sourceDate !== row.date ? ` (${date(row.sourceDate)})` : ''}<br>${asset}: ${markets.dollars(row.btc)}`;
-    tip.classList.remove('hidden');
-    tip.style.left=Math.min(Math.max(0,xx+12),w-145)+'px';
-    tip.style.top='12px'}else tip.classList.add('hidden');
-    canvas.onpointermove=e=>{let xx=e.clientX-canvas.getBoundingClientRect().left;
-    state.hover[id]=Math.max(0,Math.min(rows.length-1,Math.round((xx-p.l)/cw*(rows.length-1))));
-    drawChart(id)};
-    canvas.onpointerleave=()=>{state.hover[id]=null;
-    drawChart(id)};
+  function drawChart(id) {
+    const overview = id === 'overview';
+    if (overview && state.overviewMode === 'btc') return drawBtc();
+    const canvas = $('#'+id+'-chart');
+    if (!canvas?.offsetWidth) return;
+    const d = state.data || {};
+    const key = overview ? state.overviewMode : 'gli';
+    let series;
+    if (overview) {
+      series = comparisons.align(markets.series(d),d,key);
+    } else {
+      const weekly = d.series || [];
+      series = (d.gli || []).map(p => {
+        const source = Date.parse(p.date);
+        const time = source + state.shift*7*86400000;
+        return {source,time,value:p.gli,btc:priceAt(weekly,time)};
+      }).filter(p => !state.shift || p.time <= Date.parse(weekly.at(-1)?.date));
+    }
+    comparisons.draw({canvas, series, key, symbol:overview ? markets.symbol : 'BTC',
+      color:overview ? markets.color : '#e45b1a', range:state.ranges[id], num, date, tickDate});
   }
-
 
   function drawBtc() {
     const canvas = $('#overview-chart');
     if (!canvas || !canvas.offsetWidth) return;
+    canvas.onpointermove = canvas.onpointerleave = canvas.onpointerdown = null;
     const daily = markets.series(state.data);
     let rows = daily.map(p => ({time: Date.parse(p.date), value: Number(p.btc)}))
       .filter(p => Number.isFinite(p.time)).sort ( (a, b) => a.time - b.time );
@@ -244,26 +196,34 @@
     };
     canvas.onpointerleave = () => { state.hover.overview=null; drawBtc(); };
   }
-  function legend(){
-    $('#overview-legend').innerHTML = `<span><i class="mint"></i> Ликвидность (GLI) · слева</span><span><i class="amber"></i> ${markets.symbol} · справа</span>`;
-  }
   markets.setup(()=>{
     state.hover.overview=null;
-    legend();
     updateQuote();
     drawChart('overview');
   });
   $$('#overview-mode button').forEach(button => button.addEventListener('click', () => {
-    state.overviewMode = button.dataset.mode; state.hover.overview = null;
-    $$('#overview-mode button').forEach(item => item.classList.toggle('active', item === button));
-    const btc = state.overviewMode === 'btc';
-    const month = $('#overview [data-range="30"]');
-    month.disabled = !btc;
-    if (!btc && state.ranges.overview === '30') $('#overview [data-range="90"]').click();
-    $('#overview-legend').hidden = btc;
-    legend();
-    drawChart('overview');
+    state.overviewMode = button.dataset.mode;
+    const url = new URL(location.href);
+    if (state.overviewMode === 'btc') url.searchParams.delete('compare');
+    else url.searchParams.set('compare', state.overviewMode);
+    history.replaceState(null, '', url);
+    state.hover.overview = null;
+    $$('#overview-mode button').forEach(item => {
+      item.classList.toggle('active', item === button);
+      item.setAttribute('aria-pressed', String(item === button));
+    });
+    const monthly = state.overviewMode === 'gli';
+    $('#overview [data-range="30"]').disabled = monthly;
+    $('#overview-legend').hidden = state.overviewMode === 'btc';
+    $('#rolling').hidden = true;
+    if (state.overviewMode === 'btc') {
+      $('#overview-chart').setAttribute('aria-label','График цены '+markets.symbol+' в долларах');
+    }
+    if (monthly && state.ranges.overview === '30') $('#overview [data-range="90"]').click();
+    else drawChart('overview');
   }));
+  const initialMode = new URLSearchParams(location.search).get('compare');
+  $$('#overview-mode button').find(button => button.dataset.mode === initialMode)?.click();
   // Match a date to the latest available weekly BTC observation, at most seven days old.
   function priceAt(series, time) {
     for (let i = series.length - 1; i >= 0; i--) {
@@ -347,7 +307,10 @@
     const priceChanged = JSON.stringify(state.price) !== JSON.stringify(p);
     state.price=p;
     renderStatus();
-    if (priceChanged && state.data && markets.symbol==='BTC') {updateQuote(); drawChart('overview');}
+    if (priceChanged && state.data && markets.symbol==='BTC') {
+      updateQuote();
+      if (state.overviewMode === 'btc') drawBtc();
+    }
     if(changed||!state.data){await loadOverview(); if($('#notice').classList.contains('hidden'))state.lastUpdate=s.updated_at}}catch(e){state.price=null;
     $('#price-status').textContent='НЕТ СВЯЗИ';$('#top-price').textContent='—';markets.syncBitcoin({});
     $('.market-label i').classList.remove('is-live');
@@ -417,8 +380,9 @@
   function ask(question,newThread=false){
     if(state.busy||historyLoading)return;
     if(newThread)currentThread=null;
-    const macroPage=['#liquidity','#signals','#analogs'].includes(location.hash)||$('#question').dataset.scope==='BTC';
-    const symbol=question && !macroPage && markets.symbol!=='BTC' ? markets.symbol : null;
+    const macroPage=['#liquidity','#signals','#analogs'].includes(location.hash);
+    const scope=$('#question').dataset.scope || (macroPage ? 'BTC' : markets.symbol);
+    const symbol=question && scope!=='BTC' ? scope : null;
     draft={question,symbol,threadId:newThread?null:currentThread,error:''};
     $('#question').value='';delete $('#question').dataset.scope;sendDraft();
   }

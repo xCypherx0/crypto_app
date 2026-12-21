@@ -152,6 +152,23 @@ canvas {display:block;width:100%;height:100%;cursor:crosshair}
 .chart-legend i {display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:4px}
 .mint {background:#087f78}
 .amber {background:#e45b1a}
+.coin-line {background:var(--coin)}
+#overview-legend {flex-wrap:wrap;gap:6px 20px;margin-top:14px}
+#overview-legend b {font-weight:600}
+#comparison-date {margin-left:auto;font-size:12px}
+#rolling {margin:-6px 0 16px}
+.rolling-head {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:13px;font-weight:600}
+#rolling-value,#explain-comparison {color:var(--accent)}
+#explain-comparison {margin-left:auto;font-weight:700}
+#explain-comparison:hover {text-decoration:underline}
+#rolling-chart {height:95px;margin-top:8px}
+.primary:has(#rolling:not([hidden])) .chart-wrap {height:clamp(225px,28vh,330px);margin-bottom:20px}
+@media(max-width:650px){
+  #overview-mode {justify-content:space-between}
+  #overview-legend {gap:4px 8px}
+  .rolling-head {font-size:11px;gap:4px}
+  #rolling-chart {height:76px}
+}
 .returns,.metrics {display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:18px 0 0;gap:8px}
 .returns>div {flex:1}
 .returns span {font-size:17px;letter-spacing:-.02em;font-weight:600}

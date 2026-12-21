@@ -2,6 +2,27 @@
 from playwright.sync_api import sync_playwright
 
 
+def verify_correlations(page):
+    """Проверяем длину окна, пропуски и ряды без дисперсии."""
+    result = page.evaluate("""() => {
+        const rows=Array.from({length:54}, (_,i) => ({
+            time:Date.UTC(2024,0,5+i*7), btc:100+i*i, value:1/(100+i*i)
+        }));
+        const run=points=>comparisons.rolling(points,'dxy');
+        return [
+            run(rows.slice(0,40)).length,
+            run(rows.slice(0,41))[0].count,
+            run(rows).at(-1).count,
+            run(rows).at(-1).value,
+            run(rows.filter((_,i)=>i!==22)).at(-1).count,
+            run(rows.map(p=>({...p,value:100}))).length
+        ];
+    }""")
+    assert result[:3] == [0, 40, 52]
+    assert abs(result[3] + 1) < 1e-10
+    assert result[4:] == [50, 0]
+
+
 def verify(page, width):
     page.set_viewport_size({"width":width,"height":960 if width>500 else 812})
     page.goto("http://127.0.0.1:8000/")
@@ -29,12 +50,30 @@ def verify(page, width):
             page.wait_for_selector("#guide")
             page.keyboard.press("Escape")
             page.wait_for_selector("#guide", state="hidden")
-            page.click('[data-mode="overlay"]')
+            page.click('[data-mode="dxy"]')
+            page.wait_for_selector("#rolling-chart")
+            verify_correlations(page)
+            assert "DXY" in page.inner_text("#overview-legend")
+            assert page.inner_text("#rolling-value") != "—"
+            page.hover("#overview-chart")
+            assert "DXY" in page.inner_text("#overview .tooltip")
+            page.hover("#rolling-chart")
+            assert page.is_visible("#overview .tooltip")
+            page.click("#explain-comparison")
+            assert "DXY" in page.input_value("#question")
+            page.fill("#question", "")
+            page.click(".assistant-close")
             page.click('#overview [data-range="all"]')
             page.click('[data-mode="btc"]')
             page.click('#overview [data-range="30"]')
             page.hover("#overview-chart")
-            page.click('[data-mode="overlay"]')
+            for mode in ("dgs2", "nfci", "dxy"):
+                page.click(f'[data-mode="{mode}"]')
+                assert page.is_enabled('#overview [data-range="30"]')
+                assert not page.is_visible("#overview .chart-empty")
+                assert page.evaluate("document.documentElement.scrollWidth") <= width
+            page.click('[data-mode="gli"]')
+            assert not page.is_visible("#rolling-chart")
             assert page.is_disabled('#overview [data-range="30"]')
             assert page.is_visible('#overview [data-range="90"].active')
             if page.is_visible("#source-info"):
@@ -165,6 +204,15 @@ def verify_assistant(page, width):
     answer()
     assert requests[-1]["symbol"] == "ETH" and "thread_id" not in requests[-1]
     page.click(".assistant-close")
+    page.click('[data-mode="dxy"]')
+    if page.is_visible("#explain-comparison"):
+        page.click("#explain-comparison")
+        assert "ETH" in page.input_value("#question")
+        page.press("#question", "Enter")
+        page.wait_for_selector(".pending")
+        answer()
+        assert requests[-1]["symbol"] == "ETH"
+        page.click(".assistant-close")
     page.unroute("**/api/reports", intercept)
     print(width, "assistant OK")
 

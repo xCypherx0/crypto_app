@@ -66,9 +66,12 @@
             </div>
             <div id="btc-summary" class="btc-summary">—</div>
             <div class="chart-controls">
-              <div class="range" id="overview-mode" role="group" aria-label="Ряды данных">
-                <button type="button" data-mode="btc" class="active">Цена</button>
-                <button type="button" data-mode="overlay">Сравнить с ликвидностью</button>
+              <div class="range" id="overview-mode" role="group" aria-label="С чем сравнить цену монеты">
+                <button type="button" data-mode="btc" class="active" aria-pressed="true">Цена</button>
+                <button type="button" data-mode="dxy" aria-pressed="false" title="Сравнить с индексом доллара">+ DXY</button>
+                <button type="button" data-mode="dgs2" aria-pressed="false" title="Сравнить с доходностью двухлетних облигаций США">+ US 2Y</button>
+                <button type="button" data-mode="gli" aria-pressed="false" title="Сравнить с глобальной ликвидностью">+ GLI</button>
+                <button type="button" data-mode="nfci" aria-pressed="false" title="Сравнить с индексом финансовых условий">+ NFCI</button>
               </div>
               <div class="range" data-chart="overview" role="group" aria-label="Период графика">
                 <button type="button" data-range="30">1 мес.</button>
@@ -77,11 +80,22 @@
                 <button type="button" data-range="all">Всё</button>
               </div>
             </div>
-            <div id="overview-legend" class="chart-legend" hidden></div>
+            <div id="overview-legend" class="chart-legend" hidden>
+              <span><i class="mint"></i><b id="factor-label"></b></span>
+              <span><i class="coin-line"></i><b id="coin-label"></b></span>
+              <span id="comparison-date"></span>
+            </div>
             <div class="chart-wrap">
               <canvas id="overview-chart" aria-label="График динамики Bitcoin"></canvas>
               <div class="tooltip hidden"></div>
               <div class="chart-empty hidden">Недостаточно данных для графика</div>
+            </div>
+            <div id="rolling" hidden>
+              <div class="rolling-head">
+                <span>Корреляция за 52 недели</span><strong id="rolling-value"></strong>
+                <button type="button" id="explain-comparison">Разобрать с AI</button>
+              </div>
+              <canvas id="rolling-chart" aria-label="Корреляция недельных изменений за последние 52 недели"></canvas>
             </div>
             <div id="price-note" hidden></div>
             <div id="period-returns" class="returns"></div>
@@ -260,7 +274,8 @@
       <h3>С чего начать</h3>
       <p>Выберите монету по названию над графиком или в списке. Цены указаны в долларах США. Справа от цены видно, на сколько процентов она изменилась за выбранный период.</p>
       <h3>Что сравнивают линии</h3>
-      <p>В режиме сравнения слева показан индекс ликвидности GLI, справа — цена монеты. Даты совпадают, шкалы разные. Наведите курсор или коснитесь графика, чтобы увидеть значения.</p>
+      <p>Нажмите + DXY для сравнения с долларом, + US 2Y для доходности двухлетних облигаций США, + GLI для ликвидности или + NFCI для финансовых условий. Слева шкала показателя, справа цена монеты. Коснитесь линии или наведите курсор, чтобы увидеть оба значения на одну дату.</p>
+      <p>Для DXY, US 2Y и NFCI нижний график показывает связь недельных изменений за 52 недели. Ближе к +1 они чаще движутся вместе, ближе к −1 движутся в разные стороны. Около нуля линейная связь слабая. Для расчёта нужно не менее 40 пар изменений.</p>
       <h3>Что означает оценка Bitcoin</h3>
       <p>Это средний балл доступных факторов. Шесть показателей дают 0 или 100 баллов. Тренд BTC может давать и промежуточные значения. Балл не показывает вероятность роста. Риск отдельно учитывает колебания цены BTC.</p>
       <h3>Как исследовать сигналы</h3>
@@ -273,6 +288,7 @@
     </dialog>
     <script src="/static/markets.js"></script>
     <script src="/static/research.js"></script>
+    <script src="/static/comparison.js"></script>
     <script src="/static/app.js"></script>
     <script src="/static/assistant.js"></script>
   </body>

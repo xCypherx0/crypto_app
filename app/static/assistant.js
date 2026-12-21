@@ -135,9 +135,9 @@
   document.addEventListener('explain',event=>{
     if(panel.hidden) show();
     if((!question.value.trim()||question.value===suggested) && !question.disabled && event.detail){
-      suggested=event.detail;
+      suggested=event.detail.question;
       question.value=suggested;
-      question.dataset.scope='BTC';
+      question.dataset.scope=event.detail.symbol;
       question.setSelectionRange(0,0);
     }
     if(!question.disabled)question.focus({preventScroll:true});

@@ -24,6 +24,18 @@ def sample(days=2600):
 
 
 class AnalyticsTests(unittest.TestCase):
+    def test_comparisons_keep_observation_dates_and_gaps(self):
+        data = sample()
+        data.loc["2018-01-02", "dxy"] = np.nan
+        data.loc["2018-01-03", "dxy"] = 0
+        data.loc["2018-01-04", "dgs2"] = 0
+        result = analyze(data)["comparisons"]
+        self.assertEqual(result["dxy"]["2018-01-01"], 95)
+        self.assertNotIn("2018-01-02", result["dxy"])
+        self.assertNotIn("2018-01-03", result["dxy"])
+        self.assertEqual(result["dgs2"]["2018-01-04"], 0)
+        self.assertEqual(len(result["nfci"]), data.nfci.count())
+
     def test_strict_json_and_results(self):
         result = analyze(sample())
         json.dumps(result, allow_nan=False, ensure_ascii=False)
