@@ -2,7 +2,7 @@
 
 Однопользовательская платформа для исследования связи BTC с долларом, ликвидностью, ставками и рыночным стрессом. Расчеты выполняются на Python. Все пять разделов доступны без ключа внешней модели.
 
-[Записка PDF](docs/MacroBTC.pdf) · [Word](docs/MacroBTC.docx) · [Презентация](docs/Defense.pptx) · [Доклад](docs/speech.md) · [Демонстрация](docs/demo.md)
+[Записка PDF](docs/MacroBTC_final.pdf) · [Word](docs/MacroBTC_final.docx) · [Презентация](docs/Defense.pptx) · [Доклад](docs/speech.md) · [Демонстрация](docs/demo.md)
 
 ## Запуск в Windows
 
